@@ -1,0 +1,21 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Built APK binaries (publish via GitHub Releases instead)
+*.apk
+*.aab
+
+# Local release signing secrets (NEVER commit!)
+*.jks
+*.keystore
+keystore.properties

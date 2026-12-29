@@ -1,0 +1,349 @@
+package com.shielddns.adblock.ui
+
+import android.app.Application
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.shielddns.adblock.ShieldDnsApp
+import com.shielddns.adblock.core.BlockResponseMode
+import com.shielddns.adblock.core.BlockingProfile
+import com.shielddns.adblock.core.DnsFilterEngine
+import com.shielddns.adblock.core.DnsLogEntry
+import com.shielddns.adblock.core.FilterListConfig
+import com.shielddns.adblock.core.InstalledAppInfo
+import com.shielddns.adblock.core.ShieldSettings
+import com.shielddns.adblock.core.ShieldStats
+import com.shielddns.adblock.core.StallAlert
+import com.shielddns.adblock.core.UpstreamPreset
+import com.shielddns.adblock.core.VpnStatus
+import com.shielddns.adblock.vpn.ShieldVpnService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+class ShieldViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = ShieldDnsApp.from(application).also { it.ensureInitialized() }
+    private val stateHolder = app.stateHolder
+
+    val vpnStatus: StateFlow<VpnStatus> = stateHolder.vpnStatus
+    val statusError: StateFlow<String?> = stateHolder.statusError
+    val settings: StateFlow<ShieldSettings> = stateHolder.settings
+    val stats: StateFlow<ShieldStats> = stateHolder.stats
+    val logs: StateFlow<List<DnsLogEntry>> = stateHolder.logs
+    val stallAlert: StateFlow<StallAlert?> = stateHolder.stallAlert
+    val filterLists: StateFlow<List<FilterListConfig>> = stateHolder.filterLists
+    val activeRuleCount: StateFlow<Int> = stateHolder.activeRuleCount
+    val isUpdatingLists: StateFlow<Boolean> = stateHolder.isUpdatingLists
+
+    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _isLoadingApps = MutableStateFlow(false)
+    val isLoadingApps: StateFlow<Boolean> = _isLoadingApps.asStateFlow()
+
+    private val _toastMessage = MutableStateFlow<String?>(null)
+    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val appIconCache = mutableMapOf<String, Bitmap?>()
+
+    init {
+        loadInstalledApps()
+    }
+
+    fun consumeToast() {
+        _toastMessage.value = null
+    }
+
+    fun pauseFor5Minutes() {
+        ShieldVpnService.pause(app, durationMs = 5 * 60 * 1000L)
+        _toastMessage.value = "Protection paused for 5 minutes"
+    }
+
+    fun resumeProtection() {
+        ShieldVpnService.resume(app)
+        _toastMessage.value = "Protection resumed"
+    }
+
+    fun stopProtection() {
+        ShieldVpnService.stop(app)
+    }
+
+    fun setBlockingProfile(profile: BlockingProfile) {
+        stateHolder.updateSettings { it.copy(blockingProfile = profile) }
+        _toastMessage.value = "Profile: ${profile.shortLabel} (${stateHolder.activeRuleCount.value} rules)"
+    }
+
+    fun setResponseMode(mode: BlockResponseMode) {
+        stateHolder.updateSettings { it.copy(responseMode = mode) }
+    }
+
+    fun setUpstreamPreset(preset: UpstreamPreset) {
+        stateHolder.updateSettings { it.copy(upstreamPreset = preset) }
+    }
+
+    fun setCustomUpstream(value: String) {
+        stateHolder.updateSettings {
+            it.copy(
+                upstreamPreset = UpstreamPreset.CUSTOM,
+                customUpstreamValue = value.trim(),
+            )
+        }
+    }
+
+    fun setAutoStartOnBoot(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(autoStartOnBoot = enabled) }
+    }
+
+    fun setEnableCache(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(enableCache = enabled) }
+    }
+
+    fun setAutoUpdateLists(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(autoUpdateLists = enabled) }
+    }
+
+    fun setProtectOttCore(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(protectOttCoreDomains = enabled) }
+    }
+
+    fun setShowNotificationCount(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(showNotificationCount = enabled) }
+    }
+
+    fun dismissStallAlert() {
+        stateHolder.clearStallAlert()
+    }
+
+    fun allowStalledDomain(domain: String) {
+        addAllowDomain(domain)
+        stateHolder.clearStallAlert()
+    }
+
+    fun clearLogs() {
+        stateHolder.clearLogs()
+        _toastMessage.value = "DNS log cleared"
+    }
+
+    fun resetStats() {
+        stateHolder.resetAllStats()
+        _toastMessage.value = "Statistics reset"
+    }
+
+    fun addAllowDomain(rawDomain: String): Boolean {
+        val domain = DnsFilterEngine.normalizeDomain(rawDomain) ?: return false
+        stateHolder.updateSettings { s ->
+            s.copy(
+                customAllowlist = s.customAllowlist + domain,
+                customBlocklist = s.customBlocklist - domain,
+            )
+        }
+        _toastMessage.value = "Allowed $domain"
+        return true
+    }
+
+    fun removeAllowDomain(domain: String) {
+        stateHolder.updateSettings { s ->
+            s.copy(customAllowlist = s.customAllowlist - domain)
+        }
+    }
+
+    fun addBlockDomain(rawDomain: String): Boolean {
+        val domain = DnsFilterEngine.normalizeDomain(rawDomain) ?: return false
+        stateHolder.updateSettings { s ->
+            s.copy(
+                customBlocklist = s.customBlocklist + domain,
+                customAllowlist = s.customAllowlist - domain,
+            )
+        }
+        _toastMessage.value = "Blocked $domain"
+        return true
+    }
+
+    fun removeBlockDomain(domain: String) {
+        stateHolder.updateSettings { s ->
+            s.copy(customBlocklist = s.customBlocklist - domain)
+        }
+    }
+
+    fun toggleFilterList(listId: String, enabled: Boolean) {
+        val updated = app.prefs.loadFilterLists().map {
+            if (it.id == listId) it.copy(enabled = enabled) else it
+        }
+        app.prefs.saveFilterLists(updated)
+        stateHolder.refreshFilterListsFromPrefs()
+        viewModelScope.launch {
+            val count = app.blocklistManager.reloadActiveRules()
+            stateHolder.setActiveRuleCount(count)
+            stateHolder.refreshFilterListsFromPrefs()
+        }
+    }
+
+    fun addCustomFilterList(name: String, url: String): Boolean {
+        val trimmedUrl = url.trim()
+        if (!trimmedUrl.startsWith("https://", ignoreCase = true)) {
+            return false
+        }
+        val cleanName = name.trim().ifEmpty { "Custom List" }
+        val id = "custom_${System.currentTimeMillis()}"
+        val current = app.prefs.loadFilterLists()
+        val updated = current + FilterListConfig(
+            id = id,
+            name = cleanName,
+            description = "User-added blocklist URL",
+            url = trimmedUrl,
+            enabled = true,
+            isCustom = true,
+        )
+        app.prefs.saveFilterLists(updated)
+        stateHolder.refreshFilterListsFromPrefs()
+        updateSingleList(id)
+        return true
+    }
+
+    fun removeCustomFilterList(listId: String) {
+        val updated = app.prefs.loadFilterLists().filterNot { it.id == listId }
+        app.prefs.saveFilterLists(updated)
+        app.blocklistManager.deleteListFile(listId)
+        stateHolder.refreshFilterListsFromPrefs()
+        viewModelScope.launch {
+            val count = app.blocklistManager.reloadActiveRules()
+            stateHolder.setActiveRuleCount(count)
+            stateHolder.refreshFilterListsFromPrefs()
+        }
+    }
+
+    fun updateAllFilterLists() {
+        if (stateHolder.isUpdatingLists.value) return
+        viewModelScope.launch {
+            stateHolder.setUpdatingLists(true)
+            val result = app.blocklistManager.updateAllEnabledLists()
+            stateHolder.refreshFilterListsFromPrefs()
+            stateHolder.setUpdatingLists(false)
+            val failed = result.count { it.enabled && it.lastError != null }
+            _toastMessage.value = if (failed == 0) {
+                "Blocklists updated (${stateHolder.activeRuleCount.value} rules)"
+            } else {
+                "Updated with $failed failed list(s)"
+            }
+        }
+    }
+
+    fun updateSingleList(listId: String) {
+        if (stateHolder.isUpdatingLists.value) return
+        viewModelScope.launch {
+            stateHolder.setUpdatingLists(true)
+            val res = app.blocklistManager.updateSingleList(listId)
+            stateHolder.refreshFilterListsFromPrefs()
+            stateHolder.setUpdatingLists(false)
+            _toastMessage.value = if (res?.lastError == null) {
+                "Updated ${res?.name ?: "list"} (${res?.domainCount ?: 0} domains)"
+            } else {
+                "Failed: ${res.lastError}"
+            }
+        }
+    }
+
+    fun toggleAppBypass(packageName: String) {
+        stateHolder.updateSettings { s ->
+            val next = if (packageName in s.bypassedPackages) {
+                s.bypassedPackages - packageName
+            } else {
+                s.bypassedPackages + packageName
+            }
+            s.copy(bypassedPackages = next)
+        }
+        val bypassed = stateHolder.settings.value.bypassedPackages
+        _installedApps.value = _installedApps.value.map {
+            it.copy(bypassed = it.packageName in bypassed)
+        }
+        val status = stateHolder.vpnStatus.value
+        if (status == VpnStatus.ACTIVE || status == VpnStatus.PAUSED) {
+            ShieldVpnService.reloadTunnel(app)
+        }
+    }
+
+    fun loadInstalledApps() {
+        viewModelScope.launch {
+            _isLoadingApps.value = true
+            val list = withContext(Dispatchers.IO) {
+                val pm = app.packageManager
+                val bypassed = stateHolder.settings.value.bypassedPackages
+                val selfPkg = app.packageName
+
+                val leanbackPackages = run {
+                    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                    pm.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
+                }
+                val launcherPackages = run {
+                    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    pm.queryIntentActivities(intent, 0).map { it.activityInfo.packageName }.toSet()
+                }
+                val launchable = leanbackPackages + launcherPackages
+
+                pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .asSequence()
+                    .filter { it.packageName != selfPkg }
+                    .filter { info ->
+                        val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                        !isSys || info.packageName in launchable || info.packageName in bypassed
+                    }
+                    .map { info ->
+                        val label = try {
+                            pm.getApplicationLabel(info).toString()
+                        } catch (_: Exception) {
+                            info.packageName
+                        }
+                        val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                            info.packageName !in launchable
+                        InstalledAppInfo(
+                            packageName = info.packageName,
+                            label = label,
+                            isSystemApp = isSys,
+                            bypassed = info.packageName in bypassed,
+                        )
+                    }
+                    .sortedWith(
+                        compareByDescending<InstalledAppInfo> { it.bypassed }
+                            .thenBy { it.label.lowercase(Locale.ROOT) }
+                    )
+                    .toList()
+            }
+            _installedApps.value = list
+            _isLoadingApps.value = false
+        }
+    }
+
+    fun getAppIconBitmap(packageName: String): Bitmap? {
+        if (appIconCache.containsKey(packageName)) return appIconCache[packageName]
+        return try {
+            val drawable = app.packageManager.getApplicationIcon(packageName)
+            val bmp = drawableToBitmap(drawable, 96)
+            appIconCache[packageName] = bmp
+            bmp
+        } catch (_: Exception) {
+            appIconCache[packageName] = null
+            null
+        }
+    }
+
+    private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {
+        if (drawable is BitmapDrawable && drawable.bitmap != null) {
+            return Bitmap.createScaledBitmap(drawable.bitmap, sizePx, sizePx, true)
+        }
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        return bitmap
+    }
+}
