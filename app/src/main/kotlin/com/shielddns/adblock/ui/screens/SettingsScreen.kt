@@ -14,24 +14,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,13 +45,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.shielddns.adblock.R
+import com.shielddns.adblock.core.AppLanguage
 import com.shielddns.adblock.core.BlockResponseMode
 import com.shielddns.adblock.core.BlockingProfile
 import com.shielddns.adblock.core.PrivateDnsHelper
 import com.shielddns.adblock.core.PrivateDnsState
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.UpstreamPreset
+import com.shielddns.adblock.ui.localizedDescription
+import com.shielddns.adblock.ui.localizedLabel
+import com.shielddns.adblock.ui.localizedStatusLabel
 import com.shielddns.adblock.ui.components.OledRadioDot
 import com.shielddns.adblock.ui.components.OledSwitch
 import com.shielddns.adblock.ui.components.PillButton
@@ -71,7 +82,9 @@ import com.shielddns.adblock.ui.theme.TextTertiary
 fun SettingsScreen(
     settings: ShieldSettings,
     privateDnsState: PrivateDnsState,
+    currentLanguage: AppLanguage,
     isWideLayout: Boolean = false,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onSelectProfile: (BlockingProfile) -> Unit,
     onSelectResponseMode: (BlockResponseMode) -> Unit,
     onSelectUpstream: (UpstreamPreset) -> Unit,
@@ -92,6 +105,7 @@ fun SettingsScreen(
     var customInput by remember(settings.customUpstreamValue) {
         mutableStateOf(settings.customUpstreamValue)
     }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     val horizPad = if (isWideLayout) Space.xxl else Space.lg + 4.dp
     val bottomPad = if (isWideLayout) Space.xxl else 112.dp
@@ -108,14 +122,55 @@ fun SettingsScreen(
     ) {
         item {
             SectionHeader(
-                title = "Settings",
-                subtitle = "Pure OLED preferences · Zero-stall OTT tuning & priority boot",
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle),
             )
             Spacer(Modifier.height(Space.sm))
         }
 
+        // Language Picker
+        item {
+            ShieldCard(cornerRadius = Radii.xl, onClick = { showLanguageDialog = true }) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.lg + 2.dp, vertical = Space.md + 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.md),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(SkyAccent.copy(alpha = 0.14f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Language, contentDescription = null, tint = SkyAccent, modifier = Modifier.size(19.dp))
+                        }
+                        Column {
+                            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(
+                                text = currentLanguage.nativeName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MintAccent,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "22+",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextTertiary,
+                    )
+                }
+            }
+        }
+
         // Priority Auto-Start
-        item { SectionLabel("Priority Auto-Start") }
+        item { SectionLabel(stringResource(R.string.settings_section_autostart)) }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
                 Column(
@@ -125,7 +180,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     Text(
-                        text = "Enable Always-On VPN once so ADX starts automatically on boot before apps open — including on Smart TV boxes after power loss.",
+                        text = stringResource(R.string.settings_autostart_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -134,13 +189,13 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         PillButton(
-                            text = "VPN Settings",
+                            text = stringResource(R.string.settings_btn_vpn),
                             icon = Icons.Rounded.VpnKey,
                             onClick = onOpenAlwaysOnVpn,
                             filled = true,
                         )
                         PillButton(
-                            text = "Background Priority",
+                            text = stringResource(R.string.settings_btn_battery),
                             icon = Icons.Rounded.BatteryChargingFull,
                             onClick = onOpenBatterySettings,
                             filled = false,
@@ -153,7 +208,7 @@ fun SettingsScreen(
         // Zero-VPN Private DNS Mode (works on strict OTT & banking with NO tun0/VPN icon!)
         item {
             Spacer(Modifier.height(Space.xs))
-            SectionLabel("Zero-VPN Mode (Private DNS)")
+            SectionLabel(stringResource(R.string.settings_section_zero_vpn))
         }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
@@ -164,12 +219,12 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     Text(
-                        text = "Status: ${privateDnsState.statusLabel}",
+                        text = stringResource(R.string.settings_status_fmt, privateDnsState.localizedStatusLabel()),
                         style = MaterialTheme.typography.titleMedium,
                         color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextPrimary,
                     )
                     Text(
-                        text = "For strict streaming or banking apps that reject Android's VPN icon/tun0, turn off ADX's local VPN and paste one of these hostnames into Android Private DNS. Ads & trackers stay blocked system-wide with zero VPN detection.",
+                        text = stringResource(R.string.settings_zero_vpn_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -205,13 +260,13 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(Space.sm),
                     ) {
                         PillButton(
-                            text = "Open Private DNS",
-                            icon = Icons.Rounded.OpenInNew,
+                            text = stringResource(R.string.settings_btn_open_private_dns),
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
                             onClick = onOpenPrivateDns,
                             filled = true,
                         )
                         PillButton(
-                            text = "Copy TV ADB",
+                            text = stringResource(R.string.settings_btn_copy_tv_adb),
                             icon = Icons.Rounded.ContentCopy,
                             onClick = {
                                 onCopyText(
@@ -229,15 +284,15 @@ fun SettingsScreen(
         // Blocking Profile
         item {
             Spacer(Modifier.height(Space.xs))
-            SectionLabel("Blocking Profile")
+            SectionLabel(stringResource(R.string.settings_section_profile))
         }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
                 Column {
                     BlockingProfile.entries.forEachIndexed { idx, profile ->
                         RadioOptionRow(
-                            title = profile.label,
-                            subtitle = profile.description,
+                            title = profile.localizedLabel(),
+                            subtitle = profile.localizedDescription(),
                             selected = settings.blockingProfile == profile,
                             accent = MintAccent,
                             onClick = { onSelectProfile(profile) },
@@ -253,7 +308,7 @@ fun SettingsScreen(
         // Response Mode
         item {
             Spacer(Modifier.height(Space.xs))
-            SectionLabel("Block Response Mode")
+            SectionLabel(stringResource(R.string.settings_section_response))
         }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
@@ -277,7 +332,7 @@ fun SettingsScreen(
         // Upstream DNS
         item {
             Spacer(Modifier.height(Space.xs))
-            SectionLabel("Upstream DNS")
+            SectionLabel(stringResource(R.string.settings_section_upstream))
         }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
@@ -320,7 +375,7 @@ fun SettingsScreen(
                                 ),
                             )
                             PillButton(
-                                text = "Save",
+                                text = stringResource(R.string.action_save),
                                 onClick = { onSaveCustomUpstream(customInput) },
                                 filled = true,
                             )
@@ -333,56 +388,56 @@ fun SettingsScreen(
         // Behavior Group
         item {
             Spacer(Modifier.height(Space.xs))
-            SectionLabel("Behavior")
+            SectionLabel(stringResource(R.string.settings_section_behavior))
         }
         item {
             ShieldCard(cornerRadius = Radii.xl) {
                 Column {
                     GroupedToggleRow(
-                        title = "Start automatically on boot",
-                        subtitle = "Direct-Boot safe storage & TV standby wake.",
+                        title = stringResource(R.string.settings_toggle_autostart_title),
+                        subtitle = stringResource(R.string.settings_toggle_autostart_sub),
                         checked = settings.autoStartOnBoot,
                         onCheckedChange = onToggleAutoStart,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Protect OTT core domains",
-                        subtitle = "Keeps Netflix, Prime, JioHotstar, SonyLIV & YouTube playback safe.",
+                        title = stringResource(R.string.settings_toggle_ott_guard_title),
+                        subtitle = stringResource(R.string.settings_toggle_ott_guard_sub),
                         checked = settings.protectOttCoreDomains,
                         onCheckedChange = onToggleOttCoreGuard,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Auto-bypass VPN-strict apps",
-                        subtitle = "Excludes only known VPN-rejecting apps by default so they open cleanly. All other OTT apps stay filtered by ADX.",
+                        title = stringResource(R.string.settings_toggle_auto_bypass_title),
+                        subtitle = stringResource(R.string.settings_toggle_auto_bypass_sub),
                         checked = settings.autoBypassOttApps,
                         onCheckedChange = onToggleAutoBypassOttApps,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Stall banners on Shield",
-                        subtitle = "Show pop-up warnings on the home screen when a blocked domain retries. Always logged under Log → Stalls.",
+                        title = stringResource(R.string.settings_toggle_stall_banners_title),
+                        subtitle = stringResource(R.string.settings_toggle_stall_banners_sub),
                         checked = settings.showStallAlertsOnHome,
                         onCheckedChange = onToggleShowStallAlerts,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Fast DNS cache + SWR",
-                        subtitle = "Instant <1ms repeats with background refresh.",
+                        title = stringResource(R.string.settings_toggle_cache_title),
+                        subtitle = stringResource(R.string.settings_toggle_cache_sub),
                         checked = settings.enableCache,
                         onCheckedChange = onToggleCache,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Daily list auto-update",
-                        subtitle = "Refreshes enabled blocklists every 24h.",
+                        title = stringResource(R.string.settings_toggle_auto_update_title),
+                        subtitle = stringResource(R.string.settings_toggle_auto_update_sub),
                         checked = settings.autoUpdateLists,
                         onCheckedChange = onToggleAutoUpdate,
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Notification counter",
-                        subtitle = "Live blocked count & average DNS speed.",
+                        title = stringResource(R.string.settings_toggle_notif_title),
+                        subtitle = stringResource(R.string.settings_toggle_notif_sub),
                         checked = settings.showNotificationCount,
                         onCheckedChange = onToggleNotifCount,
                     )
@@ -409,19 +464,19 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.width(Space.md))
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs + 2.dp)) {
-                        Text("Android TV & Streaming Notes", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        Text(stringResource(R.string.settings_notes_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            text = "Local VPN vs Zero-VPN: Set Private DNS to Off while using ADX's local VPN. If a strict streaming or banking app detects VPN, turn off ADX's local VPN and use Zero-VPN Mode (Private DNS) above so ads stay blocked with no tun0 interface.",
+                            text = stringResource(R.string.settings_notes_vpn_vs_private),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
                         Text(
-                            text = "TV ADB Always-On (Local VPN):\nadb shell cmd connectivity set-always-on-vpn com.adx.dns",
+                            text = stringResource(R.string.settings_notes_adb),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                         )
                         Text(
-                            text = "CSAI vs SSAI: DNS blocks third-party ad networks (DoubleClick, IMA, FreeWheel, JioAds, HesAds) and trackers. Server-stitched video ads (SSAI) delivered from the exact same primary CDN domain as the movie or live match cannot be removed by any non-root DNS app without breaking playback.",
+                            text = stringResource(R.string.settings_notes_ssai),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                         )
@@ -433,13 +488,60 @@ fun SettingsScreen(
         item {
             Spacer(Modifier.height(Space.xs))
             PillButton(
-                text = "Reset Statistics",
+                text = stringResource(R.string.settings_reset_stats),
                 icon = Icons.Rounded.RestartAlt,
                 onClick = onResetStats,
                 filled = false,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            containerColor = SurfaceCardAlt,
+            shape = RoundedCornerShape(Radii.xl),
+            title = { Text(stringResource(R.string.settings_language), color = TextPrimary) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                ) {
+                    items(AppLanguage.entries, key = { it.name }) { lang ->
+                        val selected = lang == currentLanguage
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showLanguageDialog = false
+                                    if (lang != currentLanguage) {
+                                        onSelectLanguage(lang)
+                                    }
+                                }
+                                .focusable()
+                                .padding(horizontal = Space.sm, vertical = Space.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OledRadioDot(selected = selected, activeColor = MintAccent)
+                            Spacer(Modifier.width(Space.md))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(lang.nativeName, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                if (lang != AppLanguage.SYSTEM && lang.englishName != lang.nativeName) {
+                                    Text(lang.englishName, style = MaterialTheme.typography.bodySmall, color = TextTertiary)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
+                }
+            },
+        )
     }
 }
 

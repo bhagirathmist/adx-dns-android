@@ -32,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shielddns.adblock.R
 import com.shielddns.adblock.core.FilterListConfig
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.ui.components.GlassIconButton
@@ -59,10 +61,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class ListsTab(val label: String) {
-    FILTER_LISTS("Lists"),
-    ALLOWLIST("Allow"),
-    BLOCKLIST("Block"),
+private enum class ListsTab(val labelRes: Int) {
+    FILTER_LISTS(R.string.filters_tab_lists),
+    ALLOWLIST(R.string.filters_tab_allow),
+    BLOCKLIST(R.string.filters_tab_block),
 }
 
 @Composable
@@ -98,8 +100,8 @@ fun ListsScreen(
             .padding(horizontal = horizPad, vertical = if (isWideLayout) Space.xxl else Space.lg),
     ) {
         SectionHeader(
-            title = "Filters",
-            subtitle = "${numFmt.format(activeRuleCount)} active rules · Offline starter included",
+            title = stringResource(R.string.filters_title),
+            subtitle = stringResource(R.string.filters_subtitle_fmt, numFmt.format(activeRuleCount)),
         )
 
         Spacer(Modifier.height(Space.lg))
@@ -110,7 +112,7 @@ fun ListsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SegmentedPillToggle(
-                options = ListsTab.entries.map { it.label },
+                options = ListsTab.entries.map { stringResource(it.labelRes) },
                 selectedIndex = ListsTab.entries.indexOf(selectedTab),
                 onSelect = {
                     selectedTab = ListsTab.entries[it]
@@ -122,12 +124,12 @@ fun ListsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     GlassIconButton(
                         icon = Icons.Rounded.Add,
-                        contentDescription = "Add list URL",
+                        contentDescription = stringResource(R.string.filters_add_list_desc),
                         onClick = { showAddListDialog = true },
                     )
                     GlassIconButton(
                         icon = Icons.Rounded.Sync,
-                        contentDescription = "Update lists",
+                        contentDescription = stringResource(R.string.filters_update_lists_desc),
                         tint = if (isUpdating) MintAccent else PureWhite,
                         onClick = onUpdateAll,
                     )
@@ -168,9 +170,13 @@ fun ListsScreen(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(Modifier.height(6.dp))
+                                    val domainsText = if (cfg.domainCount > 0) {
+                                        stringResource(R.string.filters_domains_count_fmt, numFmt.format(cfg.domainCount))
+                                    } else {
+                                        stringResource(R.string.filters_not_downloaded)
+                                    }
                                     val meta = buildString {
-                                        if (cfg.domainCount > 0) append("${numFmt.format(cfg.domainCount)} domains")
-                                        else append("Not downloaded yet")
+                                        append(domainsText)
                                         if (cfg.lastUpdatedMs > 0L) append(" · ${dateFmt.format(Date(cfg.lastUpdatedMs))}")
                                         if (cfg.lastError != null) append(" · ${cfg.lastError}")
                                     }
@@ -193,7 +199,7 @@ fun ListsScreen(
                                     if (cfg.isCustom) {
                                         GlassIconButton(
                                             icon = Icons.Rounded.Delete,
-                                            contentDescription = "Remove list",
+                                            contentDescription = stringResource(R.string.filters_remove_list_desc),
                                             size = 36.dp,
                                             tint = CoralAccent,
                                             onClick = { onRemoveCustomList(cfg.id) },
@@ -245,15 +251,16 @@ fun ListsScreen(
                             cursorColor = PureWhite,
                         ),
                     )
+                    val invalidDomainErr = stringResource(R.string.filters_invalid_domain)
                     PillButton(
-                        text = "Add",
+                        text = stringResource(R.string.action_add),
                         onClick = {
                             val ok = if (isAllow) onAddAllow(domainInput) else onAddBlock(domainInput)
                             if (ok) {
                                 domainInput = ""
                                 domainError = null
                             } else {
-                                domainError = "Enter a valid domain"
+                                domainError = invalidDomainErr
                             }
                         },
                         containerColor = if (isAllow) MintAccent else CoralAccent,
@@ -271,7 +278,7 @@ fun ListsScreen(
 
                 if (domains.isEmpty()) {
                     Text(
-                        text = if (isAllow) "No custom allow rules yet." else "No custom block rules yet.",
+                        text = if (isAllow) stringResource(R.string.filters_empty_allow) else stringResource(R.string.filters_empty_block),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextTertiary,
                     )
@@ -298,7 +305,7 @@ fun ListsScreen(
                                     )
                                     GlassIconButton(
                                         icon = Icons.Rounded.Delete,
-                                        contentDescription = "Remove",
+                                        contentDescription = stringResource(R.string.filters_remove_desc),
                                         size = 34.dp,
                                         tint = TextSecondary,
                                         onClick = {
@@ -319,17 +326,18 @@ fun ListsScreen(
         var url by remember { mutableStateOf("") }
         var err by remember { mutableStateOf<String?>(null) }
 
+        val invalidUrlErr = stringResource(R.string.filters_dialog_invalid_url)
         AlertDialog(
             onDismissRequest = { showAddListDialog = false },
             containerColor = SurfaceCardAlt,
             shape = RoundedCornerShape(Radii.xl),
-            title = { Text("Add Blocklist URL", color = TextPrimary) },
+            title = { Text(stringResource(R.string.filters_dialog_title), color = TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Name") },
+                        label = { Text(stringResource(R.string.filters_dialog_name)) },
                         singleLine = true,
                         shape = RoundedCornerShape(Radii.md),
                     )
@@ -339,7 +347,7 @@ fun ListsScreen(
                             url = it
                             err = null
                         },
-                        label = { Text("https://... list URL") },
+                        label = { Text(stringResource(R.string.filters_dialog_url)) },
                         singleLine = true,
                         isError = err != null,
                         shape = RoundedCornerShape(Radii.md),
@@ -351,19 +359,19 @@ fun ListsScreen(
             },
             confirmButton = {
                 PillButton(
-                    text = "Add",
+                    text = stringResource(R.string.action_add),
                     onClick = {
                         if (onAddCustomList(name, url)) {
                             showAddListDialog = false
                         } else {
-                            err = "Enter a valid https:// URL"
+                            err = invalidUrlErr
                         }
                     },
                 )
             },
             dismissButton = {
                 TextButton(onClick = { showAddListDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
+                    Text(stringResource(R.string.action_cancel), color = TextSecondary)
                 }
             },
         )

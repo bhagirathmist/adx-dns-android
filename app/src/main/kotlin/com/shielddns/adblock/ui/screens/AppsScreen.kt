@@ -43,9 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shielddns.adblock.R
 import com.shielddns.adblock.core.InstalledAppInfo
 import com.shielddns.adblock.ui.components.GlassIconButton
 import com.shielddns.adblock.ui.components.OledSwitch
@@ -66,10 +68,10 @@ import com.shielddns.adblock.ui.theme.TextSecondary
 import com.shielddns.adblock.ui.theme.TextTertiary
 import java.util.Locale
 
-private enum class AppFilter(val label: String) {
-    ALL("All"),
-    OTT("OTT"),
-    BYPASSED("Bypassed"),
+private enum class AppFilter(val labelRes: Int) {
+    ALL(R.string.apps_filter_all),
+    OTT(R.string.apps_filter_ott),
+    BYPASSED(R.string.apps_filter_bypassed),
 }
 
 @Composable
@@ -116,13 +118,13 @@ fun AppsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeader(
-                title = "App Bypass",
-                subtitle = "$bypassedCount bypassed • Exclude apps only if they reject VPN",
+                title = stringResource(R.string.app_bypass_title),
+                subtitle = stringResource(R.string.apps_subtitle_fmt, bypassedCount),
                 modifier = Modifier.weight(1f),
             )
             GlassIconButton(
                 icon = Icons.Rounded.Refresh,
-                contentDescription = "Refresh apps",
+                contentDescription = stringResource(R.string.apps_refresh_desc),
                 onClick = onRefresh,
                 tint = TextSecondary,
             )
@@ -134,7 +136,7 @@ fun AppsScreen(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search installed apps…", color = TextTertiary) },
+            placeholder = { Text(stringResource(R.string.apps_search_hint), color = TextTertiary) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp)) },
             singleLine = true,
             shape = RoundedCornerShape(Radii.pill),
@@ -175,7 +177,7 @@ fun AppsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = tab.label,
+                        text = stringResource(tab.labelRes),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         ),
@@ -201,7 +203,7 @@ fun AppsScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (showSystem) "System on" else "System",
+                    text = if (showSystem) stringResource(R.string.apps_filter_system_on) else stringResource(R.string.apps_filter_system),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                     color = if (showSystem) TextInverted else TextSecondary,
                     maxLines = 1,
@@ -280,8 +282,8 @@ private fun AppBypassRow(
                     )
                     Text(
                         text = when {
-                            info.isAutoBypassed -> "Auto-bypassed · OTT app"
-                            info.bypassed -> "Bypassed · Direct connection"
+                            info.isAutoBypassed -> stringResource(R.string.apps_auto_bypassed)
+                            info.bypassed -> stringResource(R.string.apps_manual_bypassed)
                             else -> info.packageName
                         },
                         style = MaterialTheme.typography.bodySmall,

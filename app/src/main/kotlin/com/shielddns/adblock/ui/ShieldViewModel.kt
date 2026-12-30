@@ -10,7 +10,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.shielddns.adblock.R
 import com.shielddns.adblock.ShieldDnsApp
+import com.shielddns.adblock.core.AppLanguage
 import com.shielddns.adblock.core.BlockResponseMode
 import com.shielddns.adblock.core.BlockingProfile
 import com.shielddns.adblock.core.DnsFilterEngine
@@ -78,14 +80,16 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
         _toastMessage.value = null
     }
 
+    private fun loc() = AppLanguage.wrapContext(app)
+
     fun pauseFor5Minutes() {
         ShieldVpnService.pause(app, durationMs = 5 * 60 * 1000L)
-        _toastMessage.value = "Protection paused for 5 minutes"
+        _toastMessage.value = loc().getString(R.string.toast_paused_5m)
     }
 
     fun resumeProtection() {
         ShieldVpnService.resume(app)
-        _toastMessage.value = "Protection resumed"
+        _toastMessage.value = loc().getString(R.string.toast_resumed)
     }
 
     fun stopProtection() {
@@ -94,7 +98,8 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setBlockingProfile(profile: BlockingProfile) {
         stateHolder.updateSettings { it.copy(blockingProfile = profile) }
-        _toastMessage.value = "Profile: ${profile.shortLabel} (${stateHolder.activeRuleCount.value} rules)"
+        val c = loc()
+        _toastMessage.value = c.getString(R.string.toast_profile_fmt, profile.localizedShortLabel(c), stateHolder.activeRuleCount.value)
     }
 
     fun setResponseMode(mode: BlockResponseMode) {
@@ -137,9 +142,9 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
             ShieldVpnService.reloadTunnel(app)
         }
         _toastMessage.value = if (enabled) {
-            "Auto-bypass enabled for VPN-strict OTT apps"
+            loc().getString(R.string.toast_auto_bypass_on)
         } else {
-            "Auto-bypass disabled for OTT apps"
+            loc().getString(R.string.toast_auto_bypass_off)
         }
     }
 
@@ -167,12 +172,12 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearLogs() {
         stateHolder.clearLogs()
-        _toastMessage.value = "DNS log cleared"
+        _toastMessage.value = loc().getString(R.string.toast_log_cleared)
     }
 
     fun resetStats() {
         stateHolder.resetAllStats()
-        _toastMessage.value = "Statistics reset"
+        _toastMessage.value = loc().getString(R.string.toast_stats_reset)
     }
 
     fun addAllowDomain(rawDomain: String): Boolean {
@@ -183,7 +188,7 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
                 customBlocklist = s.customBlocklist - domain,
             )
         }
-        _toastMessage.value = "Allowed $domain"
+        _toastMessage.value = loc().getString(R.string.toast_allowed_fmt, domain)
         return true
     }
 
@@ -201,7 +206,7 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
                 customAllowlist = s.customAllowlist - domain,
             )
         }
-        _toastMessage.value = "Blocked $domain"
+        _toastMessage.value = loc().getString(R.string.toast_blocked_fmt, domain)
         return true
     }
 
@@ -267,9 +272,9 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
             stateHolder.setUpdatingLists(false)
             val failed = result.count { it.enabled && it.lastError != null }
             _toastMessage.value = if (failed == 0) {
-                "Blocklists updated (${stateHolder.activeRuleCount.value} rules)"
+                loc().getString(R.string.toast_lists_updated_fmt, stateHolder.activeRuleCount.value)
             } else {
-                "Updated with $failed failed list(s)"
+                loc().getString(R.string.toast_lists_updated_failed_fmt, failed)
             }
         }
     }
@@ -282,9 +287,9 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
             stateHolder.refreshFilterListsFromPrefs()
             stateHolder.setUpdatingLists(false)
             _toastMessage.value = if (res?.lastError == null) {
-                "Updated ${res?.name ?: "list"} (${res?.domainCount ?: 0} domains)"
+                loc().getString(R.string.toast_single_list_updated_fmt, res?.name ?: "list", res?.domainCount ?: 0)
             } else {
-                "Failed: ${res.lastError}"
+                loc().getString(R.string.toast_failed_fmt, res.lastError)
             }
         }
     }

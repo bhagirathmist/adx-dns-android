@@ -42,9 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shielddns.adblock.R
 import com.shielddns.adblock.core.DnsDecision
 import com.shielddns.adblock.core.DnsLogEntry
 import com.shielddns.adblock.core.FilterRuleSource
@@ -70,12 +72,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private enum class LogFilter(val label: String) {
-    ALL("All"),
-    BLOCKED("Blocked"),
-    STALLS("Stalls"),
-    ALLOWED("Allowed"),
-    CACHED("Cached"),
+private enum class LogFilter(val labelRes: Int) {
+    ALL(R.string.log_filter_all),
+    BLOCKED(R.string.log_filter_blocked),
+    STALLS(R.string.log_filter_stalls),
+    ALLOWED(R.string.log_filter_allowed),
+    CACHED(R.string.log_filter_cached),
 }
 
 @Composable
@@ -119,13 +121,13 @@ fun LogScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             SectionHeader(
-                title = "Activity",
-                subtitle = "${logs.size} recent DNS events • Allow or block in one tap",
+                title = stringResource(R.string.log_title),
+                subtitle = stringResource(R.string.log_subtitle_fmt, logs.size),
                 modifier = Modifier.weight(1f),
             )
             GlassIconButton(
                 icon = Icons.Rounded.DeleteSweep,
-                contentDescription = "Clear log",
+                contentDescription = stringResource(R.string.log_clear_desc),
                 onClick = onClearLogs,
                 tint = TextSecondary,
             )
@@ -137,7 +139,7 @@ fun LogScreen(
             value = search,
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search domain…", color = TextTertiary) },
+            placeholder = { Text(stringResource(R.string.log_search_hint), color = TextTertiary) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(19.dp)) },
             singleLine = true,
             shape = RoundedCornerShape(Radii.pill),
@@ -178,7 +180,7 @@ fun LogScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = tab.label,
+                        text = stringResource(tab.labelRes),
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                         ),
@@ -199,7 +201,7 @@ fun LogScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (logs.isEmpty()) "No DNS queries yet.\nStart ADX to inspect live traffic." else "No events match your filter.",
+                    text = if (logs.isEmpty()) stringResource(R.string.log_empty) else stringResource(R.string.log_empty_filter),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextTertiary,
                 )
@@ -240,13 +242,17 @@ private fun LogRow(
         else -> SkyAccent
     }
     val decisionText = when {
-        entry.isStallLoop -> "STALL"
-        entry.decision == DnsDecision.BLOCKED -> "BLOCKED"
-        entry.source == FilterRuleSource.OTT_SAFE_GUARD -> "OTT SAFE"
-        entry.decision == DnsDecision.ALLOWLISTED -> "ALLOWED"
-        entry.decision == DnsDecision.CACHED -> if (entry.responseUsed == "SWR") "SWR CACHE" else "CACHED"
-        entry.decision == DnsDecision.ERROR -> "FAILED"
-        else -> "ALLOWED"
+        entry.isStallLoop -> stringResource(R.string.log_badge_stall)
+        entry.decision == DnsDecision.BLOCKED -> stringResource(R.string.log_badge_blocked)
+        entry.source == FilterRuleSource.OTT_SAFE_GUARD -> stringResource(R.string.log_badge_ott_safe)
+        entry.decision == DnsDecision.ALLOWLISTED -> stringResource(R.string.log_badge_allowed)
+        entry.decision == DnsDecision.CACHED -> if (entry.responseUsed == "SWR") {
+            stringResource(R.string.log_badge_swr_cache)
+        } else {
+            stringResource(R.string.log_badge_cached)
+        }
+        entry.decision == DnsDecision.ERROR -> stringResource(R.string.log_badge_failed)
+        else -> stringResource(R.string.log_badge_allowed)
     }
 
     val details = buildString {
@@ -319,7 +325,7 @@ private fun LogRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (isBlocked) "Allow" else "Block",
+                    text = if (isBlocked) stringResource(R.string.action_allow) else stringResource(R.string.action_block),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = if (isBlocked) MintAccent else CoralAccent,
                 )

@@ -52,8 +52,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.shielddns.adblock.core.AppLanguage
 import com.shielddns.adblock.core.VpnStatus
 import com.shielddns.adblock.ui.ShieldViewModel
 import com.shielddns.adblock.ui.components.DockItem
@@ -71,16 +73,20 @@ import com.shielddns.adblock.ui.theme.ShieldDNSTheme
 import com.shielddns.adblock.ui.theme.SurfaceElevated
 import com.shielddns.adblock.vpn.ShieldVpnService
 
-private enum class ShieldTab(val label: String, val icon: ImageVector) {
-    HOME("Shield", Icons.Rounded.Shield),
-    LOG("Log", Icons.Rounded.History),
-    APPS("Apps", Icons.Rounded.Apps),
-    LISTS("Filters", Icons.Rounded.Layers),
-    SETTINGS("Settings", Icons.Rounded.Settings),
+private enum class ShieldTab(val labelRes: Int, val icon: ImageVector) {
+    HOME(R.string.tab_shield, Icons.Rounded.Shield),
+    LOG(R.string.tab_log, Icons.Rounded.History),
+    APPS(R.string.tab_apps, Icons.Rounded.Apps),
+    LISTS(R.string.tab_filters, Icons.Rounded.Layers),
+    SETTINGS(R.string.tab_settings, Icons.Rounded.Settings),
 }
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ShieldViewModel by viewModels()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapContext(newBase))
+    }
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -108,11 +114,18 @@ class MainActivity : ComponentActivity() {
         val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
         val isTvDevice = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
+        val currentLanguage = AppLanguage.fromTag(AppLanguage.getSavedTag(this))
+
         setContent {
             ShieldDNSTheme {
                 ShieldRoot(
                     viewModel = viewModel,
                     isTvDevice = isTvDevice,
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = { lang ->
+                        AppLanguage.saveTag(this, lang.tag)
+                        recreate()
+                    },
                     onToggleMain = { handleMainToggle() },
                     onOpenAlwaysOnVpn = { openAlwaysOnVpnSettings() },
                     onOpenPrivateDns = { openPrivateDnsSettings() },
@@ -151,7 +164,7 @@ class MainActivity : ComponentActivity() {
         if (!opened) {
             Toast.makeText(
                 this,
-                "Open System Settings → Network → VPN → ADX → Always-on VPN",
+                getString(R.string.toast_open_vpn_hint),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -163,7 +176,7 @@ class MainActivity : ComponentActivity() {
         if (!opened) {
             Toast.makeText(
                 this,
-                "Open System Settings → Network & Internet → Private DNS",
+                getString(R.string.toast_open_pdns_hint),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -172,7 +185,7 @@ class MainActivity : ComponentActivity() {
     private fun copyToClipboard(label: String, text: String) {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
-        viewModel.showToast("Copied $label")
+        viewModel.showToast(getString(R.string.toast_copied_fmt, label))
     }
 
     private fun requestBatteryExemption() {
@@ -181,13 +194,13 @@ class MainActivity : ComponentActivity() {
         if (!opened) {
             Toast.makeText(
                 this,
-                "Set battery usage to Unrestricted for ADX in App Info",
+                getString(R.string.toast_open_battery_hint),
                 Toast.LENGTH_LONG,
             ).show()
         } else {
             Toast.makeText(
                 this,
-                "Select ADX and choose Unrestricted / Don't optimize",
+                getString(R.string.toast_battery_select),
                 Toast.LENGTH_LONG,
             ).show()
         }
@@ -219,6 +232,8 @@ class MainActivity : ComponentActivity() {
 private fun ShieldRoot(
     viewModel: ShieldViewModel,
     isTvDevice: Boolean,
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     onToggleMain: () -> Unit,
     onOpenAlwaysOnVpn: () -> Unit,
     onOpenPrivateDns: () -> Unit,
@@ -249,7 +264,7 @@ private fun ShieldRoot(
     var currentTab by remember { mutableStateOf(ShieldTab.HOME) }
     val config = LocalConfiguration.current
     val isWideLayout = isTvDevice || config.screenWidthDp >= 720
-    val dockItems = remember { ShieldTab.entries.map { DockItem(it.label, it.icon) } }
+    val dockItems = ShieldTab.entries.map { DockItem(stringResource(it.labelRes), it.icon) }
 
     val screenContent: @Composable (Modifier) -> Unit = { mod ->
         Box(
@@ -317,7 +332,9 @@ private fun ShieldRoot(
                 ShieldTab.SETTINGS -> SettingsScreen(
                     settings = settings,
                     privateDnsState = privateDnsState,
+                    currentLanguage = currentLanguage,
                     isWideLayout = isWideLayout,
+                    onSelectLanguage = onSelectLanguage,
                     onSelectProfile = { viewModel.setBlockingProfile(it) },
                     onSelectResponseMode = { viewModel.setResponseMode(it) },
                     onSelectUpstream = { viewModel.setUpstreamPreset(it) },

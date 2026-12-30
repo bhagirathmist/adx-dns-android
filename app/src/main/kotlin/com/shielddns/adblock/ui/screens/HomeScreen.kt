@@ -67,18 +67,21 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shielddns.adblock.R
 import com.shielddns.adblock.core.BlockingProfile
 import com.shielddns.adblock.core.PrivateDnsState
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.ShieldStats
 import com.shielddns.adblock.core.StallAlert
 import com.shielddns.adblock.core.VpnStatus
+import com.shielddns.adblock.ui.localizedStatusLabel
 import com.shielddns.adblock.ui.components.BentoMetricTile
 import com.shielddns.adblock.ui.components.CircleActionButton
 import com.shielddns.adblock.ui.components.GlassIconButton
@@ -156,20 +159,25 @@ fun HomeScreen(
     )
 
     val statusLabel = when (vpnStatus) {
-        VpnStatus.ACTIVE -> "Protected"
-        VpnStatus.STARTING -> "Connecting"
-        VpnStatus.PAUSED -> "Paused"
-        VpnStatus.ERROR -> "Error"
-        VpnStatus.STOPPED -> "Standby"
+        VpnStatus.ACTIVE -> stringResource(R.string.status_protected)
+        VpnStatus.STARTING -> stringResource(R.string.status_connecting)
+        VpnStatus.PAUSED -> stringResource(R.string.status_paused)
+        VpnStatus.ERROR -> stringResource(R.string.status_error)
+        VpnStatus.STOPPED -> stringResource(R.string.status_standby)
     }
 
     val statusSub = when (vpnStatus) {
-        VpnStatus.ACTIVE -> "DNS-only local shield • Streams stay direct"
-        VpnStatus.STARTING -> "Establishing on-device DNS interface"
-        VpnStatus.PAUSED -> "VPN tunnel off • OTT & banking apps run direct"
-        VpnStatus.ERROR -> statusError ?: "Tap shield to retry"
-        VpnStatus.STOPPED -> "Tap shield to activate zero-stall protection"
+        VpnStatus.ACTIVE -> stringResource(R.string.status_sub_active)
+        VpnStatus.STARTING -> stringResource(R.string.status_sub_starting)
+        VpnStatus.PAUSED -> stringResource(R.string.status_sub_paused)
+        VpnStatus.ERROR -> statusError ?: stringResource(R.string.status_sub_error)
+        VpnStatus.STOPPED -> stringResource(R.string.status_sub_stopped)
     }
+
+    val profileOptions = listOf(
+        stringResource(R.string.profile_ott_safe_short),
+        stringResource(R.string.profile_strict_short),
+    )
 
     val selectedProfileIdx = if (settings.blockingProfile == BlockingProfile.STREAMING_SAFE) 0 else 1
 
@@ -196,7 +204,12 @@ fun HomeScreen(
                         color = TextPrimary,
                     )
                     Text(
-                        text = "${numFmt.format(activeRuleCount)} rules • ${settings.upstreamPreset.shortLabel} • ${settings.responseMode.shortLabel}",
+                        text = stringResource(
+                            R.string.rules_summary_fmt,
+                            numFmt.format(activeRuleCount),
+                            settings.upstreamPreset.shortLabel,
+                            settings.responseMode.shortLabel,
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = TextSecondary,
                     )
@@ -207,7 +220,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     SegmentedPillToggle(
-                        options = listOf("OTT Safe", "Strict"),
+                        options = profileOptions,
                         selectedIndex = selectedProfileIdx,
                         onSelect = {
                             onSelectProfile(
@@ -216,7 +229,7 @@ fun HomeScreen(
                         },
                     )
                     StatusPill(
-                        text = if (isTvDevice) "Smart TV" else statusLabel,
+                        text = if (isTvDevice) stringResource(R.string.status_smart_tv) else statusLabel,
                         color = if (vpnStatus == VpnStatus.ACTIVE) MintAccent else TextSecondary,
                         icon = if (isTvDevice) Icons.Rounded.Tv else null,
                         showDot = !isTvDevice,
@@ -300,7 +313,7 @@ fun HomeScreen(
                             when (vpnStatus) {
                                 VpnStatus.ACTIVE -> CircleActionButton(
                                     icon = Icons.Rounded.Pause,
-                                    label = "Pause 5m",
+                                    label = stringResource(R.string.action_pause_5m),
                                     onClick = onPause5Min,
                                     containerColor = AmberTint,
                                     contentColor = AmberAccent,
@@ -308,7 +321,7 @@ fun HomeScreen(
                                 )
                                 VpnStatus.PAUSED -> CircleActionButton(
                                     icon = Icons.Rounded.PlayArrow,
-                                    label = "Resume",
+                                    label = stringResource(R.string.action_resume),
                                     onClick = onResume,
                                     containerColor = PureWhite,
                                     contentColor = TextInverted,
@@ -316,7 +329,7 @@ fun HomeScreen(
                                 )
                                 else -> CircleActionButton(
                                     icon = Icons.Rounded.PowerSettingsNew,
-                                    label = "Start",
+                                    label = stringResource(R.string.action_start),
                                     onClick = onToggleMain,
                                     containerColor = PureWhite,
                                     contentColor = TextInverted,
@@ -325,12 +338,12 @@ fun HomeScreen(
                             }
                             CircleActionButton(
                                 icon = Icons.Rounded.VpnKey,
-                                label = "Always-On",
+                                label = stringResource(R.string.action_always_on),
                                 onClick = onOpenAlwaysOnVpn,
                             )
                             CircleActionButton(
                                 icon = Icons.Rounded.BatteryChargingFull,
-                                label = "Priority",
+                                label = stringResource(R.string.action_priority),
                                 onClick = onOpenBatterySettings,
                             )
                         }
@@ -353,9 +366,9 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
                         BentoMetricTile(
-                            label = "Blocked",
+                            label = stringResource(R.string.metric_blocked),
                             value = numFmt.format(stats.blockedQueries),
-                            subtitle = "Ads & trackers stopped",
+                            subtitle = stringResource(R.string.metric_blocked_tv_sub),
                             accent = MintAccent,
                             icon = Icons.Rounded.Block,
                             highlightWash = true,
@@ -365,9 +378,9 @@ fun HomeScreen(
                                 .fillMaxHeight(),
                         )
                         BentoMetricTile(
-                            label = "Queries",
+                            label = stringResource(R.string.metric_queries),
                             value = numFmt.format(stats.totalQueries),
-                            subtitle = "Total DNS inspected",
+                            subtitle = stringResource(R.string.metric_queries_tv_sub),
                             accent = SkyAccent,
                             icon = Icons.Rounded.QueryStats,
                             compact = true,
@@ -384,9 +397,9 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
                         BentoMetricTile(
-                            label = "Avg Speed",
+                            label = stringResource(R.string.metric_avg_speed),
                             value = latencyText,
-                            subtitle = "CDN-aware racing",
+                            subtitle = stringResource(R.string.metric_avg_speed_tv_sub),
                             accent = AmberAccent,
                             icon = Icons.Rounded.Speed,
                             compact = true,
@@ -395,9 +408,9 @@ fun HomeScreen(
                                 .fillMaxHeight(),
                         )
                         BentoMetricTile(
-                            label = "Cache Hits",
+                            label = stringResource(R.string.metric_cache_hits),
                             value = numFmt.format(stats.cachedQueries),
-                            subtitle = "Instant <1ms replies",
+                            subtitle = stringResource(R.string.metric_cache_hits_tv_sub),
                             accent = MintSoft,
                             icon = Icons.Rounded.Bolt,
                             compact = true,
@@ -420,7 +433,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Filter efficiency", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(stringResource(R.string.filter_efficiency), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
                                     text = "${stats.blockPercent}%",
                                     style = MaterialTheme.typography.titleMedium.copy(
@@ -436,12 +449,16 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "${numFmt.format(stats.blockedQueries)} blocked of ${numFmt.format(stats.totalQueries)}",
+                                    text = stringResource(
+                                        R.string.blocked_of_fmt,
+                                        numFmt.format(stats.blockedQueries),
+                                        numFmt.format(stats.totalQueries),
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = TextTertiary,
                                 )
                                 Text(
-                                    text = "${numFmt.format(activeRuleCount)} rules active",
+                                    text = stringResource(R.string.active_rules_fmt, numFmt.format(activeRuleCount)),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = TextTertiary,
                                 )
@@ -471,12 +488,12 @@ fun HomeScreen(
                                     Icon(Icons.Rounded.Apps, contentDescription = null, tint = PureWhite, modifier = Modifier.size(18.dp))
                                 }
                                 Column {
-                                    Text("App Bypass", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(stringResource(R.string.app_bypass_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
                                         text = if (settings.bypassedPackages.isEmpty()) {
-                                            "Exclude any app that rejects VPN"
+                                            stringResource(R.string.app_bypass_empty_sub)
                                         } else {
-                                            "${settings.bypassedPackages.size} app(s) bypassed"
+                                            stringResource(R.string.app_bypass_count_sub, settings.bypassedPackages.size)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary,
@@ -519,7 +536,11 @@ fun HomeScreen(
                             color = TextPrimary,
                         )
                         Text(
-                            text = if (vpnStatus == VpnStatus.ACTIVE) "On-Device • Active" else "On-Device • $statusLabel",
+                            text = if (vpnStatus == VpnStatus.ACTIVE) {
+                                stringResource(R.string.status_on_device_active)
+                            } else {
+                                stringResource(R.string.status_on_device_fmt, statusLabel)
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (vpnStatus == VpnStatus.ACTIVE) MintAccent else TextSecondary,
                         )
@@ -587,12 +608,12 @@ fun HomeScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Zero-VPN Private DNS Active",
+                                    text = stringResource(R.string.zero_vpn_active_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MintAccent,
                                 )
                                 Text(
-                                    text = "${privateDnsState.specifier} • No tun0 (strict apps safe)",
+                                    text = stringResource(R.string.zero_vpn_active_sub, privateDnsState.specifier),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -625,7 +646,7 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "${numFmt.format(activeRuleCount)} active rules",
+                            text = stringResource(R.string.active_rules_fmt, numFmt.format(activeRuleCount)),
                             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.4.sp),
                             color = TextSecondary,
                         )
@@ -663,7 +684,7 @@ fun HomeScreen(
                             when (vpnStatus) {
                                 VpnStatus.ACTIVE -> CircleActionButton(
                                     icon = Icons.Rounded.Timer,
-                                    label = "Pause 5m",
+                                    label = stringResource(R.string.action_pause_5m),
                                     onClick = onPause5Min,
                                     size = 52.dp,
                                     containerColor = PureWhite,
@@ -672,7 +693,7 @@ fun HomeScreen(
                                 )
                                 VpnStatus.PAUSED -> CircleActionButton(
                                     icon = Icons.Rounded.PlayArrow,
-                                    label = "Resume",
+                                    label = stringResource(R.string.action_resume),
                                     onClick = onResume,
                                     size = 52.dp,
                                     containerColor = PureWhite,
@@ -681,7 +702,7 @@ fun HomeScreen(
                                 )
                                 else -> CircleActionButton(
                                     icon = Icons.Rounded.PowerSettingsNew,
-                                    label = "Start",
+                                    label = stringResource(R.string.action_start),
                                     onClick = onToggleMain,
                                     size = 52.dp,
                                     containerColor = PureWhite,
@@ -693,14 +714,14 @@ fun HomeScreen(
                             if (vpnStatus == VpnStatus.ACTIVE || vpnStatus == VpnStatus.PAUSED) {
                                 CircleActionButton(
                                     icon = Icons.Rounded.PowerSettingsNew,
-                                    label = "Stop",
+                                    label = stringResource(R.string.action_stop),
                                     onClick = onStop,
                                     size = 52.dp,
                                 )
                             } else {
                                 CircleActionButton(
                                     icon = Icons.Rounded.VpnKey,
-                                    label = "Always-On",
+                                    label = stringResource(R.string.action_always_on),
                                     onClick = onOpenAlwaysOnVpn,
                                     size = 52.dp,
                                 )
@@ -708,14 +729,14 @@ fun HomeScreen(
 
                             CircleActionButton(
                                 icon = Icons.Rounded.BatteryChargingFull,
-                                label = "Priority",
+                                label = stringResource(R.string.action_priority),
                                 onClick = onOpenBatterySettings,
                                 size = 52.dp,
                             )
 
                             CircleActionButton(
                                 icon = Icons.Rounded.Apps,
-                                label = "Bypass",
+                                label = stringResource(R.string.action_bypass),
                                 onClick = onOpenApps,
                                 size = 52.dp,
                             )
@@ -738,7 +759,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Filter efficiency", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(stringResource(R.string.filter_efficiency), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Text(
                                 text = "${stats.blockPercent}%",
                                 style = MaterialTheme.typography.titleMedium.copy(
@@ -754,7 +775,11 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "${numFmt.format(stats.blockedQueries)} blocked / ${numFmt.format(stats.totalQueries)}",
+                                text = stringResource(
+                                    R.string.blocked_of_fmt,
+                                    numFmt.format(stats.blockedQueries),
+                                    numFmt.format(stats.totalQueries),
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextTertiary,
                             )
@@ -776,18 +801,18 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
                         BentoMetricTile(
-                            label = "Blocked",
+                            label = stringResource(R.string.metric_blocked),
                             value = numFmt.format(stats.blockedQueries),
-                            subtitle = "Ads & trackers",
+                            subtitle = stringResource(R.string.metric_blocked_sub),
                             accent = MintAccent,
                             icon = Icons.Rounded.Block,
                             highlightWash = true,
                             modifier = Modifier.weight(1f),
                         )
                         BentoMetricTile(
-                            label = "Queries",
+                            label = stringResource(R.string.metric_queries),
                             value = numFmt.format(stats.totalQueries),
-                            subtitle = "Total inspected",
+                            subtitle = stringResource(R.string.metric_queries_sub),
                             accent = SkyAccent,
                             icon = Icons.Rounded.QueryStats,
                             modifier = Modifier.weight(1f),
@@ -798,17 +823,17 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.md),
                     ) {
                         BentoMetricTile(
-                            label = "Avg Speed",
+                            label = stringResource(R.string.metric_avg_speed),
                             value = latencyText,
-                            subtitle = "CDN-aware DNS",
+                            subtitle = stringResource(R.string.metric_avg_speed_sub),
                             accent = AmberAccent,
                             icon = Icons.Rounded.Speed,
                             modifier = Modifier.weight(1f),
                         )
                         BentoMetricTile(
-                            label = "Cache Hits",
+                            label = stringResource(R.string.metric_cache_hits),
                             value = numFmt.format(stats.cachedQueries),
-                            subtitle = "Instant replies",
+                            subtitle = stringResource(R.string.metric_cache_hits_sub),
                             accent = MintSoft,
                             icon = Icons.Rounded.Bolt,
                             modifier = Modifier.weight(1f),
@@ -841,12 +866,12 @@ fun HomeScreen(
                                 Icon(Icons.Rounded.Shield, contentDescription = null, tint = SkyAccent, modifier = Modifier.size(19.dp))
                             }
                             Column {
-                                Text("Zero-VPN Mode (Private DNS)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(stringResource(R.string.zero_vpn_card_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
                                     text = if (privateDnsState.isCustomHostnameActive) {
-                                        privateDnsState.statusLabel
+                                        privateDnsState.localizedStatusLabel()
                                     } else {
-                                        "Block ads on strict OTT & banking without VPN"
+                                        stringResource(R.string.zero_vpn_card_sub)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextSecondary,
@@ -884,9 +909,9 @@ fun HomeScreen(
                                 Icon(Icons.Rounded.Layers, contentDescription = null, tint = MintAccent, modifier = Modifier.size(19.dp))
                             }
                             Column {
-                                Text("Always-On Auto-Start", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(stringResource(R.string.auto_start_card_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
-                                    text = "Direct-Boot active • Tap to lock OS priority",
+                                    text = stringResource(R.string.auto_start_card_sub),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -1021,11 +1046,11 @@ private fun HeroOrbButton(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = when (vpnStatus) {
-                        VpnStatus.ACTIVE -> "ON"
-                        VpnStatus.PAUSED -> "PAUSED"
+                        VpnStatus.ACTIVE -> stringResource(R.string.orb_on)
+                        VpnStatus.PAUSED -> stringResource(R.string.orb_paused)
                         VpnStatus.STARTING -> "..."
-                        VpnStatus.ERROR -> "RETRY"
-                        VpnStatus.STOPPED -> "START"
+                        VpnStatus.ERROR -> stringResource(R.string.orb_retry)
+                        VpnStatus.STOPPED -> stringResource(R.string.orb_start)
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
                         letterSpacing = 1.2.sp,
@@ -1069,14 +1094,14 @@ private fun StallAlertCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Possible stall on ${alert.domain}",
+                        text = stringResource(R.string.stall_title_fmt, alert.domain),
                         style = MaterialTheme.typography.titleMedium,
                         color = AmberAccent,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Retried ${alert.retryCount}x · adapted to ${alert.adaptedMode.shortLabel}",
+                        text = stringResource(R.string.stall_sub_fmt, alert.retryCount, alert.adaptedMode.shortLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary.copy(alpha = 0.85f),
                     )
@@ -1087,14 +1112,14 @@ private fun StallAlertCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PillButton(
-                    text = "Allow & Fix Stall",
+                    text = stringResource(R.string.stall_allow_btn),
                     onClick = onAllow,
                     containerColor = AmberAccent,
                     contentColor = OledBlack,
                     borderColor = Color.Transparent,
                 )
                 TextButton(onClick = onDismiss) {
-                    Text("Hide", color = TextSecondary)
+                    Text(stringResource(R.string.action_hide), color = TextSecondary)
                 }
             }
         }

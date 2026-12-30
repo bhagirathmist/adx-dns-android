@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.shielddns.adblock.MainActivity
 import com.shielddns.adblock.R
 import com.shielddns.adblock.ShieldDnsApp
+import com.shielddns.adblock.core.AppLanguage
 import com.shielddns.adblock.core.BlockResponseMode
 import com.shielddns.adblock.core.DnsDecision
 import com.shielddns.adblock.core.DnsFilterEngine
@@ -655,10 +656,11 @@ class ShieldVpnService : VpnService() {
     }
 
     private fun buildDirectBootNotification(): Notification {
+        val loc = AppLanguage.wrapContext(this)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_shield_tile)
-            .setContentTitle("ADX starting...")
-            .setContentText("Waiting for device unlock to restore DNS protection")
+            .setContentTitle(loc.getString(R.string.notif_direct_boot_title))
+            .setContentText(loc.getString(R.string.notif_direct_boot_text))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -666,6 +668,7 @@ class ShieldVpnService : VpnService() {
     }
 
     private fun buildNotification(): Notification {
+        val loc = AppLanguage.wrapContext(this)
         val status = app.stateHolder.vpnStatus.value
         val stats = app.stateHolder.stats.value
         val showCount = app.stateHolder.settings.value.showNotificationCount
@@ -694,14 +697,14 @@ class ShieldVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val title = if (isPaused) "ADX is paused" else "ADX is protecting"
+        val title = if (isPaused) loc.getString(R.string.notif_paused_title) else loc.getString(R.string.notif_active_title)
         val text = when {
-            isPaused -> "VPN tunnel off • OTT & banking apps run direct"
+            isPaused -> loc.getString(R.string.notif_paused_text)
             showCount -> {
-                val avgText = if (stats.avgUpstreamMs > 0) " • ${stats.avgUpstreamMs}ms avg" else ""
-                "${stats.blockedQueries} blocked • ${stats.blockPercent}%$avgText"
+                val base = loc.getString(R.string.notif_stats_fmt, stats.blockedQueries, stats.blockPercent)
+                if (stats.avgUpstreamMs > 0) "$base • ${stats.avgUpstreamMs}ms" else base
             }
-            else -> "Anti-stall local DNS filtering active"
+            else -> loc.getString(R.string.notif_active_text)
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -715,10 +718,10 @@ class ShieldVpnService : VpnService() {
             .setContentIntent(openAppIntent)
             .addAction(
                 R.drawable.ic_shield_tile,
-                if (isPaused) "Resume" else "Pause",
+                if (isPaused) loc.getString(R.string.notif_action_resume) else loc.getString(R.string.notif_action_pause),
                 toggleActionIntent,
             )
-            .addAction(R.drawable.ic_shield_tile, "Stop", stopIntent)
+            .addAction(R.drawable.ic_shield_tile, loc.getString(R.string.notif_action_stop), stopIntent)
             .build()
     }
 

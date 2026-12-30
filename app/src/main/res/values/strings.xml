@@ -1,7 +1,216 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ADX</string>
+    <string name="app_name" translatable="false">ADX</string>
     <string name="vpn_notification_channel">ADX Protection</string>
     <string name="vpn_notification_channel_desc">Shows active ADX DNS ad-blocking status and quick controls</string>
     <string name="vpn_session_name">ADX Local Filter</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_shield">Shield</string>
+    <string name="tab_log">Log</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_filters">Filters</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Status Labels -->
+    <string name="status_protected">Protected</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_error">Error</string>
+    <string name="status_standby">Standby</string>
+    <string name="status_smart_tv">Smart TV</string>
+    <string name="status_on_device_active">On-Device • Active</string>
+    <string name="status_on_device_fmt">On-Device • %1$s</string>
+    <string name="status_sub_active">DNS-only local shield • Streams stay direct</string>
+    <string name="status_sub_starting">Establishing on-device DNS interface</string>
+    <string name="status_sub_paused">VPN tunnel off • Strict &amp; banking apps run direct</string>
+    <string name="status_sub_error">Tap shield to retry</string>
+    <string name="status_sub_stopped">Tap shield to activate zero-stall protection</string>
+    <string name="orb_on">ON</string>
+    <string name="orb_paused">PAUSED</string>
+    <string name="orb_retry">RETRY</string>
+    <string name="orb_start">START</string>
+
+    <!-- Profiles -->
+    <string name="profile_ott_safe_short">OTT Safe</string>
+    <string name="profile_strict_short">Strict</string>
+    <string name="profile_ott_safe_label">Streaming-Safe (Recommended)</string>
+    <string name="profile_ott_safe_desc">Blocks ad networks, popups &amp; TV trackers without stalling video players or DRM.</string>
+    <string name="profile_strict_label">Strict (Max Blocking)</string>
+    <string name="profile_strict_desc">Adds aggressive ad-SDK, IMA &amp; analytics blocking. Use App Bypass if an app stalls.</string>
+
+    <!-- Home Actions & Metrics -->
+    <string name="action_pause_5m">Pause 5m</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_always_on">Always-On</string>
+    <string name="action_priority">Priority</string>
+    <string name="action_bypass">Bypass</string>
+    <string name="active_rules_fmt">%1$s active rules</string>
+    <string name="rules_summary_fmt">%1$s rules • %2$s • %3$s</string>
+    <string name="metric_blocked">Blocked</string>
+    <string name="metric_blocked_sub">Ads &amp; trackers</string>
+    <string name="metric_blocked_tv_sub">Ads &amp; trackers stopped</string>
+    <string name="metric_queries">Queries</string>
+    <string name="metric_queries_sub">Total inspected</string>
+    <string name="metric_queries_tv_sub">Total DNS inspected</string>
+    <string name="metric_avg_speed">Avg Speed</string>
+    <string name="metric_avg_speed_sub">CDN-aware DNS</string>
+    <string name="metric_avg_speed_tv_sub">CDN-aware racing</string>
+    <string name="metric_cache_hits">Cache Hits</string>
+    <string name="metric_cache_hits_sub">Instant replies</string>
+    <string name="metric_cache_hits_tv_sub">Instant &lt;1ms replies</string>
+    <string name="filter_efficiency">Filter efficiency</string>
+    <string name="blocked_of_fmt">%1$s blocked of %2$s</string>
+    <string name="app_bypass_title">App Bypass</string>
+    <string name="app_bypass_empty_sub">Exclude any app that rejects VPN</string>
+    <string name="app_bypass_count_sub">%1$d app(s) bypassed</string>
+    <string name="zero_vpn_active_title">Zero-VPN Private DNS Active</string>
+    <string name="zero_vpn_active_sub">%1$s • No tun0 (strict apps safe)</string>
+    <string name="zero_vpn_card_title">Zero-VPN Mode (Private DNS)</string>
+    <string name="zero_vpn_card_sub">Block ads on strict OTT &amp; banking without VPN</string>
+    <string name="auto_start_card_title">Always-On Auto-Start</string>
+    <string name="auto_start_card_sub">Direct-Boot active • Tap to lock OS priority</string>
+    <string name="stall_title_fmt">Possible stall on %1$s</string>
+    <string name="stall_sub_fmt">Retried %1$dx · adapted to %2$s</string>
+    <string name="stall_allow_btn">Allow &amp; Fix Stall</string>
+    <string name="action_hide">Hide</string>
+
+    <!-- Log Screen -->
+    <string name="log_title">Activity</string>
+    <string name="log_subtitle_fmt">%1$d recent DNS events • Allow or block in one tap</string>
+    <string name="log_search_hint">Search domain…</string>
+    <string name="log_clear_desc">Clear log</string>
+    <string name="log_filter_all">All</string>
+    <string name="log_filter_blocked">Blocked</string>
+    <string name="log_filter_stalls">Stalls</string>
+    <string name="log_filter_allowed">Allowed</string>
+    <string name="log_filter_cached">Cached</string>
+    <string name="log_empty">No DNS queries yet.\nStart ADX to inspect live traffic.</string>
+    <string name="log_empty_filter">No events match your filter.</string>
+    <string name="log_badge_stall">STALL</string>
+    <string name="log_badge_blocked">BLOCKED</string>
+    <string name="log_badge_ott_safe">OTT SAFE</string>
+    <string name="log_badge_allowed">ALLOWED</string>
+    <string name="log_badge_swr_cache">SWR CACHE</string>
+    <string name="log_badge_cached">CACHED</string>
+    <string name="log_badge_failed">FAILED</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_block">Block</string>
+
+    <!-- Apps Screen -->
+    <string name="apps_subtitle_fmt">%1$d bypassed • Exclude apps only if they reject VPN</string>
+    <string name="apps_search_hint">Search installed apps…</string>
+    <string name="apps_refresh_desc">Refresh apps</string>
+    <string name="apps_filter_all">All</string>
+    <string name="apps_filter_ott">OTT</string>
+    <string name="apps_filter_bypassed">Bypassed</string>
+    <string name="apps_filter_system">System</string>
+    <string name="apps_filter_system_on">System on</string>
+    <string name="apps_auto_bypassed">Auto-bypassed · OTT app</string>
+    <string name="apps_manual_bypassed">Bypassed · Direct connection</string>
+
+    <!-- Filters / Lists Screen -->
+    <string name="filters_title">Filters</string>
+    <string name="filters_subtitle_fmt">%1$s active rules · Offline starter included</string>
+    <string name="filters_tab_lists">Lists</string>
+    <string name="filters_tab_allow">Allow</string>
+    <string name="filters_tab_block">Block</string>
+    <string name="filters_add_list_desc">Add list URL</string>
+    <string name="filters_update_lists_desc">Update lists</string>
+    <string name="filters_domains_count_fmt">%1$s domains</string>
+    <string name="filters_not_downloaded">Not downloaded yet</string>
+    <string name="filters_remove_list_desc">Remove list</string>
+    <string name="filters_remove_desc">Remove</string>
+    <string name="action_add">Add</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="filters_invalid_domain">Enter a valid domain</string>
+    <string name="filters_empty_allow">No custom allow rules yet.</string>
+    <string name="filters_empty_block">No custom block rules yet.</string>
+    <string name="filters_dialog_title">Add Blocklist URL</string>
+    <string name="filters_dialog_name">Name</string>
+    <string name="filters_dialog_url">https://… list URL</string>
+    <string name="filters_dialog_invalid_url">Enter a valid https:// URL</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Pure OLED preferences · Zero-stall OTT tuning &amp; priority boot</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_sub">System default or choose from 22 languages</string>
+    <string name="settings_section_autostart">Priority Auto-Start</string>
+    <string name="settings_autostart_desc">Enable Always-On VPN once so ADX starts automatically on boot before apps open — including on Smart TV boxes after power loss.</string>
+    <string name="settings_btn_vpn">VPN Settings</string>
+    <string name="settings_btn_battery">Background Priority</string>
+    <string name="settings_section_zero_vpn">Zero-VPN Mode (Private DNS)</string>
+    <string name="settings_status_fmt">Status: %1$s</string>
+    <string name="settings_zero_vpn_desc">For strict streaming or banking apps that reject Android\'s VPN icon/tun0, turn off ADX\'s local VPN and paste one of these hostnames into Android Private DNS. Ads &amp; trackers stay blocked system-wide with zero VPN detection.</string>
+    <string name="settings_btn_open_private_dns">Open Private DNS</string>
+    <string name="settings_btn_copy_tv_adb">Copy TV ADB</string>
+    <string name="settings_section_profile">Blocking Profile</string>
+    <string name="settings_section_response">Block Response Mode</string>
+    <string name="settings_section_upstream">Upstream DNS</string>
+    <string name="settings_section_behavior">Behavior</string>
+    <string name="settings_toggle_autostart_title">Start automatically on boot</string>
+    <string name="settings_toggle_autostart_sub">Direct-Boot safe storage &amp; TV standby wake.</string>
+    <string name="settings_toggle_ott_guard_title">Protect OTT core domains</string>
+    <string name="settings_toggle_ott_guard_sub">Keeps Netflix, Prime, JioHotstar, YouTube &amp; more playback safe.</string>
+    <string name="settings_toggle_auto_bypass_title">Auto-bypass VPN-strict apps</string>
+    <string name="settings_toggle_auto_bypass_sub">Excludes only known VPN-rejecting apps by default so they open cleanly. All other OTT apps stay filtered by ADX.</string>
+    <string name="settings_toggle_stall_banners_title">Stall banners on Shield</string>
+    <string name="settings_toggle_stall_banners_sub">Show pop-up warnings on the home screen when a blocked domain retries. Always logged under Log → Stalls.</string>
+    <string name="settings_toggle_cache_title">Fast DNS cache + SWR</string>
+    <string name="settings_toggle_cache_sub">Instant &lt;1ms repeats with background refresh.</string>
+    <string name="settings_toggle_auto_update_title">Daily list auto-update</string>
+    <string name="settings_toggle_auto_update_sub">Refreshes enabled blocklists every 24h.</string>
+    <string name="settings_toggle_notif_title">Notification counter</string>
+    <string name="settings_toggle_notif_sub">Live blocked count &amp; average DNS speed.</string>
+    <string name="settings_notes_title">Android TV &amp; Streaming Notes</string>
+    <string name="settings_notes_vpn_vs_private">Local VPN vs Zero-VPN: Set Private DNS to Off while using ADX\'s local VPN. If a strict streaming or banking app detects VPN, turn off ADX\'s local VPN and use Zero-VPN Mode (Private DNS) above so ads stay blocked with no tun0 interface.</string>
+    <string name="settings_notes_adb">TV ADB Always-On (Local VPN):\nadb shell cmd connectivity set-always-on-vpn com.adx.dns</string>
+    <string name="settings_notes_ssai">CSAI vs SSAI: DNS blocks third-party ad networks (DoubleClick, IMA, FreeWheel, JioAds, HesAds) and trackers. Server-stitched video ads (SSAI) delivered from the exact same primary CDN domain as the movie or live match cannot be removed by any non-root DNS app without breaking playback.</string>
+    <string name="settings_reset_stats">Reset Statistics</string>
+
+    <!-- Private DNS States -->
+    <string name="pdns_active_fmt">Active • %1$s</string>
+    <string name="pdns_auto">Automatic (OS default)</string>
+    <string name="pdns_off">Off</string>
+
+    <!-- Notifications & Tile -->
+    <string name="notif_direct_boot_title">ADX starting…</string>
+    <string name="notif_direct_boot_text">Waiting for device unlock to restore DNS protection</string>
+    <string name="notif_paused_title">ADX is paused</string>
+    <string name="notif_active_title">ADX is protecting</string>
+    <string name="notif_paused_text">VPN tunnel off • Strict &amp; banking apps run direct</string>
+    <string name="notif_active_text">Anti-stall local DNS filtering active</string>
+    <string name="notif_stats_fmt">%1$d blocked • %2$d%%</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="tile_active">Active</string>
+    <string name="tile_starting">Starting</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_error">Error</string>
+    <string name="tile_off">Off</string>
+
+    <!-- Toasts -->
+    <string name="toast_paused_5m">Protection paused for 5 minutes</string>
+    <string name="toast_resumed">Protection resumed</string>
+    <string name="toast_profile_fmt">Profile: %1$s (%2$d rules)</string>
+    <string name="toast_auto_bypass_on">Auto-bypass enabled for VPN-strict apps</string>
+    <string name="toast_auto_bypass_off">Auto-bypass disabled for VPN-strict apps</string>
+    <string name="toast_log_cleared">DNS log cleared</string>
+    <string name="toast_stats_reset">Statistics reset</string>
+    <string name="toast_allowed_fmt">Allowed %1$s</string>
+    <string name="toast_blocked_fmt">Blocked %1$s</string>
+    <string name="toast_lists_updated_fmt">Blocklists updated (%1$d rules)</string>
+    <string name="toast_lists_updated_failed_fmt">Updated with %1$d failed list(s)</string>
+    <string name="toast_single_list_updated_fmt">Updated %1$s (%2$d domains)</string>
+    <string name="toast_failed_fmt">Failed: %1$s</string>
+    <string name="toast_copied_fmt">Copied %1$s</string>
+    <string name="toast_open_vpn_hint">Open System Settings → Network → VPN → ADX → Always-on VPN</string>
+    <string name="toast_open_pdns_hint">Open System Settings → Network &amp; Internet → Private DNS</string>
+    <string name="toast_open_battery_hint">Set battery usage to Unrestricted for ADX in App Info</string>
+    <string name="toast_battery_select">Select ADX and choose Unrestricted / Don\'t optimize</string>
 </resources>

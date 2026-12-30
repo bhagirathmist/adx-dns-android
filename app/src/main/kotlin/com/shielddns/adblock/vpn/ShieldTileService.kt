@@ -4,7 +4,9 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.shielddns.adblock.R
 import com.shielddns.adblock.ShieldDnsApp
+import com.shielddns.adblock.core.AppLanguage
 import com.shielddns.adblock.core.VpnStatus
 
 class ShieldTileService : TileService() {
@@ -40,12 +42,13 @@ class ShieldTileService : TileService() {
             VpnStatus.PAUSED, VpnStatus.STOPPED, VpnStatus.ERROR -> Tile.STATE_INACTIVE
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val loc = AppLanguage.wrapContext(this)
             tile.subtitle = when (status) {
-                VpnStatus.ACTIVE -> "Active"
-                VpnStatus.STARTING -> "Starting"
-                VpnStatus.PAUSED -> "Paused"
-                VpnStatus.ERROR -> "Error"
-                VpnStatus.STOPPED -> "Off"
+                VpnStatus.ACTIVE -> loc.getString(R.string.tile_active)
+                VpnStatus.STARTING -> loc.getString(R.string.tile_starting)
+                VpnStatus.PAUSED -> loc.getString(R.string.tile_paused)
+                VpnStatus.ERROR -> loc.getString(R.string.tile_error)
+                VpnStatus.STOPPED -> loc.getString(R.string.tile_off)
             }
         }
         tile.updateTile()
