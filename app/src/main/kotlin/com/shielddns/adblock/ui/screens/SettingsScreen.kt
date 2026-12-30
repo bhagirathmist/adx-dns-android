@@ -150,7 +150,7 @@ fun SettingsScreen(
             }
         }
 
-        // Zero-VPN Private DNS Mode (works on SonyLIV & banking with NO tun0/VPN icon!)
+        // Zero-VPN Private DNS Mode (works on strict OTT & banking with NO tun0/VPN icon!)
         item {
             Spacer(Modifier.height(Space.xs))
             SectionLabel("Zero-VPN Mode (Private DNS)")
@@ -169,7 +169,7 @@ fun SettingsScreen(
                         color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextPrimary,
                     )
                     Text(
-                        text = "For strict apps like SonyLIV or banking apps that reject Android's VPN icon/tun0, turn off ADX's local VPN and paste one of these hostnames into Android Private DNS. Ads & trackers stay blocked system-wide with zero VPN detection.",
+                        text = "For strict streaming or banking apps that reject Android's VPN icon/tun0, turn off ADX's local VPN and paste one of these hostnames into Android Private DNS. Ads & trackers stay blocked system-wide with zero VPN detection.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
@@ -354,7 +354,7 @@ fun SettingsScreen(
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
                         title = "Auto-bypass VPN-strict apps",
-                        subtitle = "Excludes SonyLIV (phone & TV) only by default so it opens cleanly. All other OTT apps stay filtered by ADX.",
+                        subtitle = "Excludes only known VPN-rejecting apps by default so they open cleanly. All other OTT apps stay filtered by ADX.",
                         checked = settings.autoBypassOttApps,
                         onCheckedChange = onToggleAutoBypassOttApps,
                     )
@@ -411,7 +411,7 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs + 2.dp)) {
                         Text("Android TV & Streaming Notes", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            text = "Local VPN vs Zero-VPN: Set Private DNS to Off while using ADX's local VPN. If SonyLIV or a banking app detects VPN, turn off ADX's local VPN and use Zero-VPN Mode (Private DNS) above so ads stay blocked with no tun0 interface.",
+                            text = "Local VPN vs Zero-VPN: Set Private DNS to Off while using ADX's local VPN. If a strict streaming or banking app detects VPN, turn off ADX's local VPN and use Zero-VPN Mode (Private DNS) above so ads stay blocked with no tun0 interface.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )

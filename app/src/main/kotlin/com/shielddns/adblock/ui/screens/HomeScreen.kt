@@ -592,7 +592,7 @@ fun HomeScreen(
                                     color = MintAccent,
                                 )
                                 Text(
-                                    text = "${privateDnsState.specifier} • No tun0 (SonyLIV & banking safe)",
+                                    text = "${privateDnsState.specifier} • No tun0 (strict apps safe)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                     maxLines = 1,
@@ -817,7 +817,7 @@ fun HomeScreen(
                 }
             }
 
-            // Zero-VPN Private DNS Card (blocks ads inside SonyLIV/banking with NO VPN icon!)
+            // Zero-VPN Private DNS Card (blocks ads inside strict streaming/banking apps with NO VPN icon!)
             item {
                 ShieldCard(cornerRadius = Radii.xl, onClick = onOpenPrivateDns) {
                     Row(
@@ -846,7 +846,7 @@ fun HomeScreen(
                                     text = if (privateDnsState.isCustomHostnameActive) {
                                         privateDnsState.statusLabel
                                     } else {
-                                        "Block ads on SonyLIV & banking without VPN"
+                                        "Block ads on strict OTT & banking without VPN"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextSecondary,

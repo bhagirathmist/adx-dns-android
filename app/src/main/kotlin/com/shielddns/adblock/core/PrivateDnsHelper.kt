@@ -34,7 +34,7 @@ data class PrivateDnsState(
  *
  * Unlike `VpnService`, Private DNS runs directly in Android's `netd`/`DnsResolver`
  * layer with ZERO `tun0` interface, ZERO VPN key icon, and ZERO `TRANSPORT_VPN`
- * capability — so strict apps like SonyLIV and banking/UPI apps open normally
+ * capability — so strict streaming and banking/UPI apps open normally
  * while third-party ad and tracker domains stay blocked system-wide.
  *
  * Reading `Settings.Global` requires no runtime or privileged permission.
@@ -48,7 +48,7 @@ object PrivateDnsHelper {
             id = "adguard",
             name = "AdGuard DNS",
             hostname = "dns.adguard-dns.com",
-            description = "Best zero-config ad & tracker blocking — works on SonyLIV with zero VPN.",
+            description = "Best zero-config ad & tracker blocking — works on strict apps with zero VPN.",
         ),
         PrivateDnsPreset(
             id = "controld",

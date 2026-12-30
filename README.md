@@ -20,19 +20,19 @@ Pure OLED black (`#000000`) · Zero Root · DNS-Only Local VPN · Anti-Stall Str
 
 ## Download ADX (`v4.2.1`)
 
-Both **Android Smartphones** and **Android Smart TVs** use the same universal APK (`18.99 MB`, `com.adx.dns`, debug-signed build).
+Both **Android Smartphones** and **Android Smart TVs** use the same universal APK (`19.17 MB`, `com.adx.dns`, debug-signed build).
 
 | Device | Download Link | Recommended Setup |
 | --- | --- | --- |
-| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v4.2.1`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.1/ADX-v4.2.1-debug.apk) | Allow unknown apps → Install → Tap **Start** (SonyLIV is auto-bypassed; other OTTs stay filtered) |
+| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v4.2.1`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.1/ADX-v4.2.1-debug.apk) | Allow unknown apps → Install → Tap **Start** (strict VPN-checking apps are auto-bypassed; other OTTs stay filtered) |
 | **Android TV / Google TV / TV Box** | [**Download ADX APK for Android Smart TV (`v4.2.1`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.1/ADX-v4.2.1-debug.apk) | Sideload via USB/Downloader/ADB → Enable **Always-On VPN** (or copy **TV Private DNS ADB** command) |
 
-> **Verify download (SHA-256):** `06363D8661E7413D43420427BF1F1DEAD4812B1E238B2F3797BF1E8700515B2A`  
+> **Verify download (SHA-256):** `470E5B8BFF61AF5E25A4B1F0D5FECB6169C87F0AB8434FD8DA4063DCB67AAB88`  
 > **Latest release:** [ADX v4.2.1](https://github.com/bhagirathmist/adx-dns-android/releases/tag/v4.2.1) · **All releases:** [GitHub Releases](https://github.com/bhagirathmist/adx-dns-android/releases)  
 > **Upgrading:** Upgrades directly over `v4.1.0` / `v4.2.0` debug APKs. If coming from `ADX v4.0.0` (release-signed), uninstall `v4.0.0` first.
 
 ### What's New in `v4.2.1`
-- **Surgical VPN-strict auto-bypass:** Auto-bypasses **SonyLIV** only (`com.sonyliv` on phone, `com.onemainstream.sonyliv.android` on Android TV) by default so it opens cleanly while **every other OTT app** (JioHotstar, JioCinema, ZEE5, Netflix, Prime Video, MX Player, etc.) stays filtered by ADX.
+- **Surgical VPN-strict auto-bypass:** Auto-bypasses only known VPN-rejecting streaming apps by default so they open cleanly while other OTT apps stay filtered by ADX.
 - **Fresh preference key (`auto_bypass_vpn_strict_apps`):** Ensures upgrading users and fresh installs both get the correct default cleanly without migration override.
 - **Includes everything from `v4.2.0`:** Priority OTT ad-subdomain layer (`hesads.akamaized.net`, `jioads.akamaized.net`, `videoads.hotstar.com`, etc.), removed blanket `akamaized.net` guard, **HaGeZi Multi Normal** default, **Zero-VPN Mode (Android Private DNS)**, quiet Home screen, Pause 5m drops `tun0`, and clean Home header.
 
@@ -47,7 +47,7 @@ Both **Android Smartphones** and **Android Smart TVs** use the same universal AP
 </p>
 
 <p align="center">
-  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v4.2.1 updates the Home header, adds Zero-VPN Private DNS Mode, and narrows default auto-bypass strictly to SonyLIV.</i></sub>
+  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v4.2.1 updates the Home header, adds Zero-VPN Private DNS Mode, and narrows default auto-bypass to VPN-strict apps only.</i></sub>
 </p>
 
 ---
@@ -122,7 +122,7 @@ flowchart LR
 ### Android Smartphone
 1. Download and install [**ADX-v4.2.1-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.1/ADX-v4.2.1-debug.apk) *(uninstall `v4.0.0` or earlier `ShieldDNS` builds first)*.
 2. Open **ADX**, tap **Start**, and approve Android's local VPN prompt.
-3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX *(SonyLIV is auto-bypassed; or use **Zero-VPN Mode** inside ADX Settings for strict apps)*.
+3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX *(or use **Zero-VPN Mode** inside ADX Settings for strict streaming & banking apps)*.
 4. *(Recommended)* Open **Always-On VPN** from ADX and enable **Always-on VPN** for ADX so it starts automatically on reboot.
 
 ### Android Smart TV / TV Box
