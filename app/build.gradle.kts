@@ -21,8 +21,8 @@ android {
     applicationId = "com.adx.dns"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "4.2.0"
+    versionCode = 4
+    versionName = "4.2.1"
 
     vectorDrawables {
       useSupportLibrary = true

@@ -59,12 +59,11 @@ class AppPreferences(private val context: Context) {
                 .apply()
         }
         if (currentVersion < 4) {
-            // Disable blanket OTT auto-bypass so OTT apps get ad & tracker filtering again.
-            // Users can still bypass specific VPN-strict apps (or use Zero-VPN Private DNS Mode).
-            val editor = prefs.edit()
-                .putBoolean(KEY_AUTO_BYPASS_OTT_APPS, false)
+            // Enable HaGeZi Multi Normal and merge any new built-in filter lists.
+            // (The renamed KEY_AUTO_BYPASS_OTT_APPS defaults to true for VPN-strict apps only.)
+            prefs.edit()
                 .putInt(KEY_PREFS_VERSION, 4)
-            editor.apply()
+                .apply()
 
             val existing = loadFilterListsInternal()
             if (existing.isNotEmpty()) {
@@ -97,7 +96,7 @@ class AppPreferences(private val context: Context) {
         enableCache = prefs.getBoolean(KEY_ENABLE_CACHE, true),
         autoUpdateLists = prefs.getBoolean(KEY_AUTO_UPDATE_LISTS, true),
         protectOttCoreDomains = prefs.getBoolean(KEY_PROTECT_OTT_CORE, true),
-        autoBypassOttApps = prefs.getBoolean(KEY_AUTO_BYPASS_OTT_APPS, false),
+        autoBypassOttApps = prefs.getBoolean(KEY_AUTO_BYPASS_OTT_APPS, true),
         showStallAlertsOnHome = prefs.getBoolean(KEY_SHOW_STALL_BANNERS, false),
         showNotificationCount = prefs.getBoolean(KEY_SHOW_NOTIF_COUNT, true),
         bypassedPackages = prefs.getStringSet(KEY_BYPASSED_APPS, emptySet())?.toSet() ?: emptySet(),
@@ -219,7 +218,7 @@ class AppPreferences(private val context: Context) {
         private const val KEY_ENABLE_CACHE = "enable_cache"
         private const val KEY_AUTO_UPDATE_LISTS = "auto_update_lists"
         private const val KEY_PROTECT_OTT_CORE = "protect_ott_core"
-        private const val KEY_AUTO_BYPASS_OTT_APPS = "auto_bypass_ott_apps"
+        private const val KEY_AUTO_BYPASS_OTT_APPS = "auto_bypass_vpn_strict_apps"
         private const val KEY_SHOW_STALL_BANNERS = "show_stall_banners"
         private const val KEY_SHOW_NOTIF_COUNT = "show_notif_count"
         private const val KEY_BYPASSED_APPS = "bypassed_apps"

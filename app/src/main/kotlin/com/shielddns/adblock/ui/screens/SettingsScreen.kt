@@ -353,8 +353,8 @@ fun SettingsScreen(
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
-                        title = "Auto-bypass OTT apps",
-                        subtitle = "Off by default so ADX blocks ads & trackers inside OTT apps. Turn on only if an app rejects local VPN.",
+                        title = "Auto-bypass VPN-strict apps",
+                        subtitle = "Excludes SonyLIV (phone & TV) only by default so it opens cleanly. All other OTT apps stay filtered by ADX.",
                         checked = settings.autoBypassOttApps,
                         onCheckedChange = onToggleAutoBypassOttApps,
                     )

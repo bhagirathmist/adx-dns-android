@@ -167,12 +167,12 @@ class DnsEngineTest {
         val auto = OttAppPresets.effectiveBypassedPackages(
             bypassedPackages = setOf("com.example.bank"),
             autoBypassOttApps = true,
-            unbypassedOttPackages = setOf("com.netflix.mediaclient"),
+            unbypassedOttPackages = setOf("com.onemainstream.sonyliv.android"),
         )
         assertTrue("com.sonyliv" in auto)
-        assertTrue("in.startv.hotstar" in auto)
+        assertFalse("in.startv.hotstar" in auto)
         assertTrue("com.example.bank" in auto)
-        assertFalse("com.netflix.mediaclient" in auto)
+        assertFalse("com.onemainstream.sonyliv.android" in auto)
 
         val disabled = OttAppPresets.effectiveBypassedPackages(
             bypassedPackages = setOf("com.example.bank"),
