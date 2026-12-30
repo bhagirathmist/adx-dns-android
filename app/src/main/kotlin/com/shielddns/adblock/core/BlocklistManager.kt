@@ -28,9 +28,11 @@ class BlocklistManager(
     suspend fun reloadActiveRules(): Int = withContext(Dispatchers.IO) {
         val merged = HashSet<String>(65_536)
         val strictSet = HashSet<String>(256)
+        val ottAdSet = HashSet<String>(256)
 
         loadRawList(R.raw.default_blocklist, merged)
         loadRawList(R.raw.strict_blocklist, strictSet)
+        loadRawList(R.raw.ott_ad_blocklist, ottAdSet)
 
         val configs = prefs.loadFilterLists()
         val updatedConfigs = configs.map { cfg ->
@@ -63,6 +65,7 @@ class BlocklistManager(
             customBlocklist = settings.customBlocklist,
             blocklist = merged,
             strictBlocklist = strictSet,
+            ottAdBlocklist = ottAdSet,
             strictEnabled = settings.blockingProfile == BlockingProfile.STRICT,
             protectOttCore = settings.protectOttCoreDomains,
         )
@@ -202,6 +205,13 @@ class BlocklistManager(
                 name = "HaGeZi Multi Normal",
                 description = "Strong balanced protection recommended for Android TV & streaming households.",
                 url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/multi.txt",
+                enabled = true,
+            ),
+            FilterListConfig(
+                id = "streamnoads",
+                name = "StreamNoAds (OTT Extras)",
+                description = "Community streaming ad & tracker list (allowlist protects core playback).",
+                url = "https://raw.githubusercontent.com/tammo2701/StreamNoAds/main/adblock-streaming-services",
                 enabled = false,
             ),
             FilterListConfig(

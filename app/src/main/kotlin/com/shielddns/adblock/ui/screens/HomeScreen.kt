@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shielddns.adblock.core.BlockingProfile
+import com.shielddns.adblock.core.PrivateDnsState
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.ShieldStats
 import com.shielddns.adblock.core.StallAlert
@@ -115,6 +116,7 @@ fun HomeScreen(
     stats: ShieldStats,
     stallAlert: StallAlert?,
     activeRuleCount: Int,
+    privateDnsState: PrivateDnsState,
     isWideLayout: Boolean,
     isTvDevice: Boolean,
     onToggleMain: () -> Unit,
@@ -125,6 +127,7 @@ fun HomeScreen(
     onResume: () -> Unit,
     onStop: () -> Unit,
     onOpenAlwaysOnVpn: () -> Unit,
+    onOpenPrivateDns: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenApps: () -> Unit,
 ) {
@@ -567,6 +570,41 @@ fun HomeScreen(
                 }
             }
 
+            // Show live Zero-VPN Private DNS status when active
+            if (privateDnsState.isCustomHostnameActive) {
+                item {
+                    ShieldCard(
+                        cornerRadius = Radii.xl,
+                        borderColor = MintAccent.copy(alpha = 0.28f),
+                        onClick = onOpenPrivateDns,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Space.lg, vertical = Space.md + 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Zero-VPN Private DNS Active",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MintAccent,
+                                )
+                                Text(
+                                    text = "${privateDnsState.specifier} • No tun0 (SonyLIV & banking safe)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MintAccent, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+
             // Sculpted Hero OLED Card (Reference 3 dark hero card!)
             item {
                 ShieldCard(
@@ -775,6 +813,49 @@ fun HomeScreen(
                             icon = Icons.Rounded.Bolt,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+
+            // Zero-VPN Private DNS Card (blocks ads inside SonyLIV/banking with NO VPN icon!)
+            item {
+                ShieldCard(cornerRadius = Radii.xl, onClick = onOpenPrivateDns) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Space.lg + 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Color.White.copy(alpha = 0.06f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Shield, contentDescription = null, tint = SkyAccent, modifier = Modifier.size(19.dp))
+                            }
+                            Column {
+                                Text("Zero-VPN Mode (Private DNS)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(
+                                    text = if (privateDnsState.isCustomHostnameActive) {
+                                        privateDnsState.statusLabel
+                                    } else {
+                                        "Block ads on SonyLIV & banking without VPN"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
             }

@@ -22,7 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Icon
@@ -41,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shielddns.adblock.core.BlockResponseMode
 import com.shielddns.adblock.core.BlockingProfile
+import com.shielddns.adblock.core.PrivateDnsHelper
+import com.shielddns.adblock.core.PrivateDnsState
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.UpstreamPreset
 import com.shielddns.adblock.ui.components.OledRadioDot
@@ -66,6 +70,7 @@ import com.shielddns.adblock.ui.theme.TextTertiary
 @Composable
 fun SettingsScreen(
     settings: ShieldSettings,
+    privateDnsState: PrivateDnsState,
     isWideLayout: Boolean = false,
     onSelectProfile: (BlockingProfile) -> Unit,
     onSelectResponseMode: (BlockResponseMode) -> Unit,
@@ -79,6 +84,8 @@ fun SettingsScreen(
     onToggleShowStallAlerts: (Boolean) -> Unit,
     onToggleNotifCount: (Boolean) -> Unit,
     onOpenAlwaysOnVpn: () -> Unit,
+    onOpenPrivateDns: () -> Unit,
+    onCopyText: (label: String, text: String) -> Unit,
     onOpenBatterySettings: () -> Unit,
     onResetStats: () -> Unit,
 ) {
@@ -136,6 +143,82 @@ fun SettingsScreen(
                             text = "Background Priority",
                             icon = Icons.Rounded.BatteryChargingFull,
                             onClick = onOpenBatterySettings,
+                            filled = false,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Zero-VPN Private DNS Mode (works on SonyLIV & banking with NO tun0/VPN icon!)
+        item {
+            Spacer(Modifier.height(Space.xs))
+            SectionLabel("Zero-VPN Mode (Private DNS)")
+        }
+        item {
+            ShieldCard(cornerRadius = Radii.xl) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Space.lg + 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                ) {
+                    Text(
+                        text = "Status: ${privateDnsState.statusLabel}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (privateDnsState.isCustomHostnameActive) MintAccent else TextPrimary,
+                    )
+                    Text(
+                        text = "For strict apps like SonyLIV or banking apps that reject Android's VPN icon/tun0, turn off ADX's local VPN and paste one of these hostnames into Android Private DNS. Ads & trackers stay blocked system-wide with zero VPN detection.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        PrivateDnsHelper.PRESETS.forEach { preset ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(SurfaceCardAlt, RoundedCornerShape(Radii.md))
+                                    .clickable { onCopyText(preset.hostname, preset.hostname) }
+                                    .focusable()
+                                    .padding(horizontal = Space.md, vertical = Space.sm + 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(preset.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(preset.hostname, style = MaterialTheme.typography.bodySmall, color = SkyAccent)
+                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = "Copy ${preset.hostname}",
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm + 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                    ) {
+                        PillButton(
+                            text = "Open Private DNS",
+                            icon = Icons.Rounded.OpenInNew,
+                            onClick = onOpenPrivateDns,
+                            filled = true,
+                        )
+                        PillButton(
+                            text = "Copy TV ADB",
+                            icon = Icons.Rounded.ContentCopy,
+                            onClick = {
+                                onCopyText(
+                                    "TV Private DNS ADB command",
+                                    PrivateDnsHelper.buildTvAdbCommand("dns.adguard-dns.com"),
+                                )
+                            },
                             filled = false,
                         )
                     }
@@ -271,7 +354,7 @@ fun SettingsScreen(
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
                         title = "Auto-bypass OTT apps",
-                        subtitle = "Excludes SonyLIV, JioHotstar, Zee5, Netflix & more from local VPN so they don't reject it.",
+                        subtitle = "Off by default so ADX blocks ads & trackers inside OTT apps. Turn on only if an app rejects local VPN.",
                         checked = settings.autoBypassOttApps,
                         onCheckedChange = onToggleAutoBypassOttApps,
                     )
@@ -328,22 +411,17 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(Space.xs + 2.dp)) {
                         Text("Android TV & Streaming Notes", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Text(
-                            text = "Set Private DNS to Off in Android Settings so queries route through ADX.",
+                            text = "Local VPN vs Zero-VPN: Set Private DNS to Off while using ADX's local VPN. If SonyLIV or a banking app detects VPN, turn off ADX's local VPN and use Zero-VPN Mode (Private DNS) above so ads stay blocked with no tun0 interface.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,
                         )
                         Text(
-                            text = "TV ADB Always-On:\nadb shell cmd connectivity set-always-on-vpn com.adx.dns",
+                            text = "TV ADB Always-On (Local VPN):\nadb shell cmd connectivity set-always-on-vpn com.adx.dns",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                         )
                         Text(
-                            text = "Note: If a strict OTT or banking app still detects VPN after bypass (by scanning Android's global tun0 interface), tap Pause 5m to drop the tunnel temporarily. Non-root VpnService apps cannot hide tun0 from Android OS; alternatively, Android's built-in Private DNS blocks ads without creating a VPN interface.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextTertiary,
-                        )
-                        Text(
-                            text = "Same-stream server-side video ads and play-bar markers inside encrypted DRM apps cannot be removed by DNS alone without root or ad-free plans.",
+                            text = "CSAI vs SSAI: DNS blocks third-party ad networks (DoubleClick, IMA, FreeWheel, JioAds, HesAds) and trackers. Server-stitched video ads (SSAI) delivered from the exact same primary CDN domain as the movie or live match cannot be removed by any non-root DNS app without breaking playback.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                         )

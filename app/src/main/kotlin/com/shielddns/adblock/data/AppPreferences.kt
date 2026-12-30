@@ -52,12 +52,29 @@ class AppPreferences(private val context: Context) {
             }
         }
         if (currentVersion < 3) {
-            // Enable quiet Home mode (no unexpected stall pop-ups) & OTT auto-bypass
+            // Enable quiet Home mode (no unexpected stall pop-ups)
             prefs.edit()
-                .putBoolean(KEY_AUTO_BYPASS_OTT_APPS, true)
                 .putBoolean(KEY_SHOW_STALL_BANNERS, false)
                 .putInt(KEY_PREFS_VERSION, 3)
                 .apply()
+        }
+        if (currentVersion < 4) {
+            // Disable blanket OTT auto-bypass so OTT apps get ad & tracker filtering again.
+            // Users can still bypass specific VPN-strict apps (or use Zero-VPN Private DNS Mode).
+            val editor = prefs.edit()
+                .putBoolean(KEY_AUTO_BYPASS_OTT_APPS, false)
+                .putInt(KEY_PREFS_VERSION, 4)
+            editor.apply()
+
+            val existing = loadFilterListsInternal()
+            if (existing.isNotEmpty()) {
+                val existingIds = existing.map { it.id }.toSet()
+                val extras = BlocklistManager.defaultFilterLists().filter { it.id !in existingIds }
+                val updated = existing.map { cfg ->
+                    if (cfg.id == "hagezi_multi") cfg.copy(enabled = true) else cfg
+                } + extras
+                saveFilterLists(updated)
+            }
         }
         syncBootMirror()
     }
@@ -80,7 +97,7 @@ class AppPreferences(private val context: Context) {
         enableCache = prefs.getBoolean(KEY_ENABLE_CACHE, true),
         autoUpdateLists = prefs.getBoolean(KEY_AUTO_UPDATE_LISTS, true),
         protectOttCoreDomains = prefs.getBoolean(KEY_PROTECT_OTT_CORE, true),
-        autoBypassOttApps = prefs.getBoolean(KEY_AUTO_BYPASS_OTT_APPS, true),
+        autoBypassOttApps = prefs.getBoolean(KEY_AUTO_BYPASS_OTT_APPS, false),
         showStallAlertsOnHome = prefs.getBoolean(KEY_SHOW_STALL_BANNERS, false),
         showNotificationCount = prefs.getBoolean(KEY_SHOW_NOTIF_COUNT, true),
         bypassedPackages = prefs.getStringSet(KEY_BYPASSED_APPS, emptySet())?.toSet() ?: emptySet(),

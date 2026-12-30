@@ -117,7 +117,7 @@ fun AppsScreen(
         ) {
             SectionHeader(
                 title = "App Bypass",
-                subtitle = "$bypassedCount bypassed • OTT apps auto-excluded from VPN",
+                subtitle = "$bypassedCount bypassed • Exclude apps only if they reject VPN",
                 modifier = Modifier.weight(1f),
             )
             GlassIconButton(

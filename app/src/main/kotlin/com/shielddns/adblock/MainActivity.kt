@@ -2,6 +2,8 @@ package com.shielddns.adblock
 
 import android.Manifest
 import android.app.UiModeManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -113,10 +115,17 @@ class MainActivity : ComponentActivity() {
                     isTvDevice = isTvDevice,
                     onToggleMain = { handleMainToggle() },
                     onOpenAlwaysOnVpn = { openAlwaysOnVpnSettings() },
+                    onOpenPrivateDns = { openPrivateDnsSettings() },
+                    onCopyText = { label, text -> copyToClipboard(label, text) },
                     onOpenBatterySettings = { requestBatteryExemption() },
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshPrivateDnsState()
     }
 
     private fun handleMainToggle() {
@@ -146,6 +155,24 @@ class MainActivity : ComponentActivity() {
                 Toast.LENGTH_LONG,
             ).show()
         }
+    }
+
+    private fun openPrivateDnsSettings() {
+        val opened = tryStartActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) ||
+            tryStartActivity(Intent(Settings.ACTION_SETTINGS))
+        if (!opened) {
+            Toast.makeText(
+                this,
+                "Open System Settings → Network & Internet → Private DNS",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    private fun copyToClipboard(label: String, text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        viewModel.showToast("Copied $label")
     }
 
     private fun requestBatteryExemption() {
@@ -194,6 +221,8 @@ private fun ShieldRoot(
     isTvDevice: Boolean,
     onToggleMain: () -> Unit,
     onOpenAlwaysOnVpn: () -> Unit,
+    onOpenPrivateDns: () -> Unit,
+    onCopyText: (label: String, text: String) -> Unit,
     onOpenBatterySettings: () -> Unit,
 ) {
     val vpnStatus by viewModel.vpnStatus.collectAsState()
@@ -207,6 +236,7 @@ private fun ShieldRoot(
     val isUpdatingLists by viewModel.isUpdatingLists.collectAsState()
     val installedApps by viewModel.installedApps.collectAsState()
     val isLoadingApps by viewModel.isLoadingApps.collectAsState()
+    val privateDnsState by viewModel.privateDnsState.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -235,6 +265,7 @@ private fun ShieldRoot(
                     stats = stats,
                     stallAlert = stallAlert,
                     activeRuleCount = activeRuleCount,
+                    privateDnsState = privateDnsState,
                     isWideLayout = isWideLayout,
                     isTvDevice = isTvDevice,
                     onToggleMain = onToggleMain,
@@ -245,6 +276,7 @@ private fun ShieldRoot(
                     onResume = { viewModel.resumeProtection() },
                     onStop = { viewModel.stopProtection() },
                     onOpenAlwaysOnVpn = onOpenAlwaysOnVpn,
+                    onOpenPrivateDns = onOpenPrivateDns,
                     onOpenBatterySettings = onOpenBatterySettings,
                     onOpenApps = { currentTab = ShieldTab.APPS },
                 )
@@ -284,6 +316,7 @@ private fun ShieldRoot(
 
                 ShieldTab.SETTINGS -> SettingsScreen(
                     settings = settings,
+                    privateDnsState = privateDnsState,
                     isWideLayout = isWideLayout,
                     onSelectProfile = { viewModel.setBlockingProfile(it) },
                     onSelectResponseMode = { viewModel.setResponseMode(it) },
@@ -297,6 +330,8 @@ private fun ShieldRoot(
                     onToggleShowStallAlerts = { viewModel.setShowStallAlertsOnHome(it) },
                     onToggleNotifCount = { viewModel.setShowNotificationCount(it) },
                     onOpenAlwaysOnVpn = onOpenAlwaysOnVpn,
+                    onOpenPrivateDns = onOpenPrivateDns,
+                    onCopyText = onCopyText,
                     onOpenBatterySettings = onOpenBatterySettings,
                     onResetStats = { viewModel.resetStats() },
                 )

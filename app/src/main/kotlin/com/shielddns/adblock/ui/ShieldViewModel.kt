@@ -18,6 +18,8 @@ import com.shielddns.adblock.core.DnsLogEntry
 import com.shielddns.adblock.core.FilterListConfig
 import com.shielddns.adblock.core.InstalledAppInfo
 import com.shielddns.adblock.core.OttAppPresets
+import com.shielddns.adblock.core.PrivateDnsHelper
+import com.shielddns.adblock.core.PrivateDnsState
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.ShieldStats
 import com.shielddns.adblock.core.StallAlert
@@ -55,10 +57,21 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
+    private val _privateDnsState = MutableStateFlow(PrivateDnsHelper.readState(application))
+    val privateDnsState: StateFlow<PrivateDnsState> = _privateDnsState.asStateFlow()
+
     private val appIconCache = mutableMapOf<String, Bitmap?>()
 
     init {
         loadInstalledApps()
+    }
+
+    fun refreshPrivateDnsState() {
+        _privateDnsState.value = PrivateDnsHelper.readState(app)
+    }
+
+    fun showToast(message: String) {
+        _toastMessage.value = message
     }
 
     fun consumeToast() {

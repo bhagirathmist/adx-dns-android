@@ -258,7 +258,7 @@ data class ShieldSettings(
     val enableCache: Boolean = true,
     val autoUpdateLists: Boolean = true,
     val protectOttCoreDomains: Boolean = true,
-    val autoBypassOttApps: Boolean = true,
+    val autoBypassOttApps: Boolean = false,
     val showStallAlertsOnHome: Boolean = false,
     val showNotificationCount: Boolean = true,
     val bypassedPackages: Set<String> = emptySet(),

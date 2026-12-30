@@ -155,10 +155,11 @@ class DnsEngineTest {
                 t0 + i * 200L,
                 DnsPacket.TYPE_A,
             )
-            assertFalse(lastEval!!.shouldEmitAlert)
+            assertFalse(lastEval.shouldEmitAlert)
         }
-        assertTrue(lastEval!!.isStallLoop)
-        assertEquals(BlockResponseMode.NODATA, lastEval!!.effectiveMode)
+        val result = lastEval!!
+        assertTrue(result.isStallLoop)
+        assertEquals(BlockResponseMode.NODATA, result.effectiveMode)
     }
 
     @Test
@@ -244,6 +245,25 @@ class DnsEngineTest {
         val hotstar = engine.evaluate("api.hotstar.com")
         assertFalse(hotstar.blocked)
         assertEquals(FilterRuleSource.OTT_SAFE_GUARD, hotstar.source)
+
+        // Priority OTT ad subdomain layer blocks known ad hosts BEFORE parent guards
+        engine.updateRules(
+            allowlist = setOf("safe.doubleclick.net"),
+            customBlocklist = setOf("customad.test"),
+            blocklist = setOf("doubleclick.net", "api.hotstar.com", "some-ad.akamaized.net"),
+            strictBlocklist = setOf("imasdk.googleapis.com"),
+            ottAdBlocklist = setOf("hesads.akamaized.net", "jioads.akamaized.net", "videoads.hotstar.com"),
+            strictEnabled = false,
+            protectOttCore = true,
+        )
+        assertTrue(engine.evaluate("hesads.akamaized.net").blocked)
+        assertTrue(engine.evaluate("jioads.akamaized.net").blocked)
+        assertTrue(engine.evaluate("videoads.hotstar.com").blocked)
+        // Non-guarded akamaized ad subdomain is no longer blanket-whitelisted
+        assertTrue(engine.evaluate("some-ad.akamaized.net").blocked)
+        // Core Hotstar playback/API remains safe
+        assertFalse(engine.evaluate("api.hotstar.com").blocked)
+        assertFalse(engine.evaluate("hses.akamaized.net").blocked)
 
         // Strict list inactive under Streaming-Safe profile
         assertFalse(engine.evaluate("imasdk.googleapis.com").blocked)

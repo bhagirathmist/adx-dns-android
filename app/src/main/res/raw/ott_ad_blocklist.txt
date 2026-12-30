@@ -1,0 +1,40 @@
+# ADX — Priority OTT Ad & Telemetry Subdomains (offline-ready)
+# Evaluated BEFORE DEFAULT_OTT_CORE_GUARD so known ad-serving subdomains on
+# streaming platforms / shared CDNs are blocked even when the root domain is guarded.
+# Core API, DRM, and video playback domains (e.g. bifrost-api.hotstar.com,
+# api.hotstar.com, apix.hotstar.com, hses.akamaized.net) are intentionally NOT listed.
+
+# JioHotstar / Disney+ Hotstar / JioCinema verified ad & analytics subdomains
+hesads.akamaized.net
+jioads.akamaized.net
+videoads.hotstar.com
+adservice.hotstar.com
+vs.hotstar.com
+fp-analytics.hotstar.com
+hb-analytics.hotstar.com
+events-analytics.hotstar.com
+cws-hotstar.conviva.com
+
+# Audience measurement & TV ad telemetry beacons
+sb.scorecardresearch.com
+b.scorecardresearch.com
+secure-us.imrworldwide.com
+secure-gl.imrworldwide.com
+
+# Netflix / Prime Video explicit ad subdomains (does NOT block playback CDNs)
+ads.netflix.com
+adserver.netflix.com
+ads.primevideo.com
+adsdelivery.amazon.com
+mads.amazon-adsystem.com
+
+# Free ad-supported OTT / FAST CSAI ad subdomains
+ads.pluto.tv
+adserver.pluto.tv
+ads-stitcher.pluto.tv
+ads.tubi.tv
+adserver.tubi.tv
+vid.springserve.com
+tv.springserve.com
+pixel.moatads.com
+z.moatads.com

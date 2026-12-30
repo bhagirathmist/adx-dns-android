@@ -6,6 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 class DnsFilterEngine {
     private class Snapshot(
         val allowlist: Set<String>,
+        val ottAdBlocklist: Set<String>,
         val ottSafeGuard: Set<String>,
         val protectOttCore: Boolean,
         val customBlocklist: Set<String>,
@@ -17,6 +18,7 @@ class DnsFilterEngine {
     private val snapshotRef = AtomicReference(
         Snapshot(
             allowlist = emptySet(),
+            ottAdBlocklist = emptySet(),
             ottSafeGuard = DEFAULT_OTT_CORE_GUARD,
             protectOttCore = true,
             customBlocklist = emptySet(),
@@ -30,7 +32,7 @@ class DnsFilterEngine {
         get() {
             val snap = snapshotRef.get()
             val strictCount = if (snap.strictEnabled) snap.strictBlocklist.size else 0
-            return snap.blocklist.size + snap.customBlocklist.size + strictCount
+            return snap.blocklist.size + snap.ottAdBlocklist.size + snap.customBlocklist.size + strictCount
         }
 
     fun updateRules(
@@ -38,12 +40,14 @@ class DnsFilterEngine {
         customBlocklist: Set<String>,
         blocklist: Set<String>,
         strictBlocklist: Set<String> = emptySet(),
+        ottAdBlocklist: Set<String> = emptySet(),
         strictEnabled: Boolean = false,
         protectOttCore: Boolean = true,
     ) {
         snapshotRef.set(
             Snapshot(
                 allowlist = allowlist.mapNotNull(::normalizeDomain).toHashSet(),
+                ottAdBlocklist = ottAdBlocklist.mapNotNull(::normalizeDomain).toHashSet(),
                 ottSafeGuard = DEFAULT_OTT_CORE_GUARD,
                 protectOttCore = protectOttCore,
                 customBlocklist = customBlocklist.mapNotNull(::normalizeDomain).toHashSet(),
@@ -64,6 +68,7 @@ class DnsFilterEngine {
         snapshotRef.set(
             Snapshot(
                 allowlist = allowlist.mapNotNull(::normalizeDomain).toHashSet(),
+                ottAdBlocklist = current.ottAdBlocklist,
                 ottSafeGuard = current.ottSafeGuard,
                 protectOttCore = protectOttCore,
                 customBlocklist = customBlocklist.mapNotNull(::normalizeDomain).toHashSet(),
@@ -96,6 +101,17 @@ class DnsFilterEngine {
             return FilterMatchResult(
                 blocked = true,
                 source = FilterRuleSource.CUSTOM_BLOCKLIST,
+                matchedRule = rule,
+            )
+        }
+
+        // 2.5. Explicit OTT ad & telemetry subdomains run BEFORE the root-domain guard
+        // so known ad hosts (e.g. hesads.akamaized.net, jioads.akamaized.net,
+        // videoads.hotstar.com) are blocked without unguarding video/DRM playback.
+        matchDomainOrParent(domain, snap.ottAdBlocklist)?.let { rule ->
+            return FilterMatchResult(
+                blocked = true,
+                source = FilterRuleSource.BLOCKLIST,
                 matchedRule = rule,
             )
         }
@@ -175,11 +191,17 @@ class DnsFilterEngine {
             "ggpht.com",
             "youtubei.googleapis.com",
             // JioHotstar / Disney+ Hotstar / JioCinema
+            // Note: do NOT blanket-guard akamaized.net, as ad CDNs like jioads.akamaized.net
+            // and hesads.akamaized.net share that parent domain.
             "hotstar.com",
             "jiohotstar.com",
             "hs.akamaized.net",
+            "hses.akamaized.net",
+            "hses1.akamaized.net",
+            "hses2.akamaized.net",
+            "hses3.akamaized.net",
+            "hses4.akamaized.net",
             "jiocinema.com",
-            "akamaized.net",
             // SonyLIV
             "sonyliv.com",
             // Zee5 & Android System Connectivity / Widevine / Play
