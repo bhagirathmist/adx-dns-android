@@ -18,17 +18,25 @@ Pure OLED black (`#000000`) · Zero Root · DNS-Only Local VPN · Anti-Stall Str
 
 ---
 
-## Download ADX (`v4.0.0`)
+## Download ADX (`v4.2.0`)
 
-Both **Android Smartphones** and **Android Smart TVs** use the same lightweight, privately signed universal APK (`1.59 MB`, `com.adx.dns`).
+Both **Android Smartphones** and **Android Smart TVs** use the same universal APK (`18.99 MB`, `com.adx.dns`, debug-signed build).
 
 | Device | Download Link | Recommended Setup |
 | --- | --- | --- |
-| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v4.0.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.0.0/ADX-v4.0.0-release.apk) | Allow unknown apps → Install → Tap **Start** → Set Private DNS to **Off** |
-| **Android TV / Google TV / TV Box** | [**Download ADX APK for Android Smart TV (`v4.0.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.0.0/ADX-v4.0.0-release.apk) | Sideload via USB/Downloader/ADB → Enable **Always-On VPN** for boot auto-start |
+| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v4.2.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.0/ADX-v4.2.0-debug.apk) | Allow unknown apps → Install → Tap **Start** (or use **Zero-VPN Mode** for SonyLIV/banking) |
+| **Android TV / Google TV / TV Box** | [**Download ADX APK for Android Smart TV (`v4.2.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.0/ADX-v4.2.0-debug.apk) | Sideload via USB/Downloader/ADB → Enable **Always-On VPN** (or copy **TV Private DNS ADB** command) |
 
-> **Verify download (SHA-256):** `F351FB84B13576F77A26C1C72080E026292B17300624306D48D20BFB0C25F931`  
-> **All releases:** [GitHub Releases](https://github.com/bhagirathmist/adx-dns-android/releases)
+> **Verify download (SHA-256):** `BA7B5771D127C25AC0FE9DD17F322DEDD1CECC6E64C6DE8E987FE320CBD6F6B9`  
+> **Latest release:** [ADX v4.2.0](https://github.com/bhagirathmist/adx-dns-android/releases/tag/v4.2.0) · **All releases:** [GitHub Releases](https://github.com/bhagirathmist/adx-dns-android/releases)  
+> **Upgrading from `v4.0.0`:** Uninstall `ADX v4.0.0` first before installing `v4.2.0` (`v4.2.0` is debug-signed, whereas `v4.0.0` used a private release key).
+
+### What's New in `v4.2.0`
+- **Priority OTT ad-subdomain layer:** Blocks verified ad/telemetry subdomains (`hesads.akamaized.net`, `jioads.akamaized.net`, `videoads.hotstar.com`, `adservice.hotstar.com`, `vs.hotstar.com`, `sb.scorecardresearch.com`, etc.) *before* the root-domain guard while keeping playback & API domains safe.
+- **Fixed `akamaized.net` guard:** Removed blanket `akamaized.net` whitelisting so shared-CDN ad hosts are no longer accidentally allowed.
+- **Stronger default filters:** Enabled **HaGeZi Multi Normal** alongside OISD Small & AdAway Default, plus optional **StreamNoAds (OTT Extras)** in **Filters**.
+- **Zero-VPN Mode (Android Private DNS):** Built-in status checker, 1-tap copy for `dns.adguard-dns.com` / `p2.freedns.controld.com` / `family.adguard-dns.com` / `dns.quad9.net`, 1-tap **Open Private DNS**, and 1-tap **Copy TV ADB** — lets strict apps like **SonyLIV** and banking apps open with zero VPN detection while blocking ads & trackers.
+- **Clean Home screen & better Pause:** Removed the top-left Home logo, silenced false-positive stall pop-ups by default (still logged under **Log → Stalls**), and updated **Pause 5m** to fully drop `tun0` and the VPN key icon until auto-resume.
 
 ---
 
@@ -41,7 +49,7 @@ Both **Android Smartphones** and **Android Smart TVs** use the same lightweight,
 </p>
 
 <p align="center">
-  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v4.0.0 updates the app label to <b>ADX</b> and hardens the manifest.</i></sub>
+  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v4.2.0 updates the Home header, adds Zero-VPN Private DNS Mode, and upgrades OTT ad filtering.</i></sub>
 </p>
 
 ---
@@ -114,22 +122,22 @@ flowchart LR
 ## Quick Installation & Auto-Start Setup
 
 ### Android Smartphone
-1. Download and install [**ADX-v4.0.0-release.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.0.0/ADX-v4.0.0-release.apk) *(uninstall any earlier `ShieldDNS` build first)*.
+1. Download and install [**ADX-v4.2.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.0/ADX-v4.2.0-debug.apk) *(uninstall `v4.0.0` or earlier `ShieldDNS` builds first)*.
 2. Open **ADX**, tap **Start**, and approve Android's local VPN prompt.
-3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX.
+3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX *(or use **Zero-VPN Mode** inside ADX Settings for strict apps like SonyLIV)*.
 4. *(Recommended)* Open **Always-On VPN** from ADX and enable **Always-on VPN** for ADX so it starts automatically on reboot.
 
 ### Android Smart TV / TV Box
-1. Sideload [**ADX-v4.0.0-release.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.0.0/ADX-v4.0.0-release.apk) via USB, Downloader, or ADB:
+1. Sideload [**ADX-v4.2.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.2.0/ADX-v4.2.0-debug.apk) via USB, Downloader, or ADB:
    ```powershell
-   adb install ADX-v4.0.0-release.apk
+   adb install ADX-v4.2.0-debug.apk
    ```
 2. Launch **ADX** from your TV Apps row, press **OK** on the Shield button, and approve the VPN prompt.
 3. Open **Always-On VPN** inside ADX (or if your TV hides the VPN menu, run once via ADB):
    ```powershell
    adb shell cmd connectivity set-always-on-vpn com.adx.dns
    ```
-4. Open **Filters → Update Lists** once online to keep **OISD Small** and **AdAway Default** fresh (or enable **HaGeZi Multi Normal** for balanced TV protection).
+4. Open **Filters → Update Lists** once online to keep **OISD Small**, **AdAway Default**, and **HaGeZi Multi Normal** fresh.
 
 ---
 
@@ -168,7 +176,7 @@ Those native apps stitch ads into the **same encrypted HTTPS/DRM video streams (
 <details>
 <summary><b>6. Why does Google Play Protect show a warning when installing the APK?</b></summary>
 
-Google Play Protect commonly flags newly sideloaded APKs outside Google Play that use `VpnService` + boot auto-start until the app gains reputation or is reviewed. ADX v4.0.0 is signed with a private 2048-bit RSA release key (`v2`/`v3` signing), uses HTTPS only, disables backups, and removes high-risk permissions (`QUERY_ALL_PACKAGES` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). You can verify the APK's SHA-256 checksum above or build it yourself from source.
+Google Play Protect commonly flags newly sideloaded APKs outside Google Play that use `VpnService` + boot auto-start until the app gains reputation or is reviewed. ADX uses HTTPS only, disables backups, and removes high-risk permissions (`QUERY_ALL_PACKAGES` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Release `v4.0.0` is signed with a private 2048-bit RSA release key (`v2`/`v3` signing); `v4.2.0` is published as a debug-signed build until rebuilt with your private `keystore.properties`. You can verify the APK's SHA-256 checksum above or build it yourself from source.
 </details>
 
 <details>

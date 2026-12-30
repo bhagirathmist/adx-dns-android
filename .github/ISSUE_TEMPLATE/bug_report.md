@@ -9,7 +9,7 @@ labels: bug
 - **Device Type:** Smartphone / Tablet / Android TV / TV Box
 - **Brand / Model:**
 - **Android Version:**
-- **ADX Version:** (e.g. `v4.0.0`)
+- **ADX Version:** (e.g. `v4.2.0`)
 
 ## Settings Used
 - **Profile:** OTT Safe / Strict

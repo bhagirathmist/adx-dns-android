@@ -5,8 +5,9 @@
 - **100% On-Device Filtering**: All DNS inspection happens locally inside Android's `VpnService`. ADX operates no backend server and collects no analytics, telemetry, crash logs, or user data.
 - **Minimal Permissions**: Uses scoped `<queries>` instead of `QUERY_ALL_PACKAGES`, does not request `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, disables Android backup (`allowBackup="false"`), and enforces HTTPS-only network traffic (`usesCleartextTraffic="false"` with `network_security_config.xml`).
 - **Signing Verification**: Official releases are signed with APK Signature Scheme v2 + v3 using a private 2048-bit RSA key (`CN=ADX, OU=Mobile, O=ADX, C=IN`).
-  - **Certificate SHA-256**: `613960b2a274c65c05f78963f9778b262ab64ac2b0ab3b0da59892b0c9e5fc33`
-  - **v4.0.0 APK SHA-256**: `F351FB84B13576F77A26C1C72080E026292B17300624306D48D20BFB0C25F931`
+  - **Certificate SHA-256 (release key):** `613960b2a274c65c05f78963f9778b262ab64ac2b0ab3b0da59892b0c9e5fc33`
+  - **v4.2.0 Debug APK SHA-256:** `BA7B5771D127C25AC0FE9DD17F322DEDD1CECC6E64C6DE8E987FE320CBD6F6B9`
+  - **v4.0.0 Release APK SHA-256:** `F351FB84B13576F77A26C1C72080E026292B17300624306D48D20BFB0C25F931`
 
 ## Reporting a Vulnerability
 
