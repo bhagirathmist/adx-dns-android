@@ -12,6 +12,7 @@ labels: bug
 - **ADX Version:** (e.g. `v4.2.1`)
 
 ## Settings Used
+- **Mode:** Local VPN / Zero-VPN (Private DNS)
 - **Profile:** OTT Safe / Strict
 - **Block Response Mode:** Smart Fast-Fail / REFUSED / NXDOMAIN / NODATA / 0.0.0.0
 - **Upstream DNS:** Auto Fastest / Google / Cloudflare / AdGuard / Quad9 / Custom
