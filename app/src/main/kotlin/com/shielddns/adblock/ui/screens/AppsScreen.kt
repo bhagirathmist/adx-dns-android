@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
@@ -64,6 +66,12 @@ import com.shielddns.adblock.ui.theme.TextSecondary
 import com.shielddns.adblock.ui.theme.TextTertiary
 import java.util.Locale
 
+private enum class AppFilter(val label: String) {
+    ALL("All"),
+    OTT("OTT"),
+    BYPASSED("Bypassed"),
+}
+
 @Composable
 fun AppsScreen(
     apps: List<InstalledAppInfo>,
@@ -74,16 +82,22 @@ fun AppsScreen(
     onRefresh: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(AppFilter.ALL) }
     var showSystem by remember { mutableStateOf(false) }
 
-    val filtered = remember(apps, query, showSystem) {
+    val filtered = remember(apps, query, filter, showSystem) {
         val q = query.trim().lowercase(Locale.ROOT)
         apps.filter { app ->
             val sysOk = showSystem || !app.isSystemApp || app.bypassed
+            val tabOk = when (filter) {
+                AppFilter.ALL -> true
+                AppFilter.OTT -> app.isOttApp
+                AppFilter.BYPASSED -> app.bypassed
+            }
             val match = q.isEmpty() ||
                 app.label.lowercase(Locale.ROOT).contains(q) ||
                 app.packageName.lowercase(Locale.ROOT).contains(q)
-            sysOk && match
+            sysOk && tabOk && match
         }
     }
 
@@ -103,7 +117,7 @@ fun AppsScreen(
         ) {
             SectionHeader(
                 title = "App Bypass",
-                subtitle = "$bypassedCount bypassed • Exclude apps that detect VPN",
+                subtitle = "$bypassedCount bypassed • OTT apps auto-excluded from VPN",
                 modifier = Modifier.weight(1f),
             )
             GlassIconButton(
@@ -137,26 +151,62 @@ fun AppsScreen(
 
         Spacer(Modifier.height(Space.md))
 
-        Box(
+        Row(
             modifier = Modifier
-                .height(36.dp)
-                .clip(RoundedCornerShape(Radii.pill))
-                .background(if (showSystem) PureWhite else SurfaceCardAlt)
-                .border(
-                    width = 1.dp,
-                    color = if (showSystem) Color.Transparent else HairlineSubtle,
-                    shape = RoundedCornerShape(Radii.pill),
-                )
-                .clickable { showSystem = !showSystem }
-                .focusable()
-                .padding(horizontal = Space.lg),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
-            Text(
-                text = if (showSystem) "Showing system apps" else "Show system apps",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                color = if (showSystem) TextInverted else TextSecondary,
-            )
+            AppFilter.entries.forEach { tab ->
+                val selected = filter == tab
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(Radii.pill))
+                        .background(if (selected) PureWhite else SurfaceCardAlt)
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) Color.Transparent else HairlineSubtle,
+                            shape = RoundedCornerShape(Radii.pill),
+                        )
+                        .clickable { filter = tab }
+                        .focusable()
+                        .padding(horizontal = Space.lg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (selected) TextInverted else TextSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(Radii.pill))
+                    .background(if (showSystem) PureWhite else SurfaceCardAlt)
+                    .border(
+                        width = 1.dp,
+                        color = if (showSystem) Color.Transparent else HairlineSubtle,
+                        shape = RoundedCornerShape(Radii.pill),
+                    )
+                    .clickable { showSystem = !showSystem }
+                    .focusable()
+                    .padding(horizontal = Space.lg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (showSystem) "System on" else "System",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = if (showSystem) TextInverted else TextSecondary,
+                    maxLines = 1,
+                )
+            }
         }
 
         Spacer(Modifier.height(Space.lg))
@@ -229,7 +279,11 @@ private fun AppBypassRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (info.bypassed) "Bypassed · Direct connection" else info.packageName,
+                        text = when {
+                            info.isAutoBypassed -> "Auto-bypassed · OTT app"
+                            info.bypassed -> "Bypassed · Direct connection"
+                            else -> info.packageName
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (info.bypassed) AmberAccent else TextTertiary,
                         maxLines = 1,

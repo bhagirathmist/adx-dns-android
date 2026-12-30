@@ -17,6 +17,7 @@ import com.shielddns.adblock.core.DnsFilterEngine
 import com.shielddns.adblock.core.DnsLogEntry
 import com.shielddns.adblock.core.FilterListConfig
 import com.shielddns.adblock.core.InstalledAppInfo
+import com.shielddns.adblock.core.OttAppPresets
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.ShieldStats
 import com.shielddns.adblock.core.StallAlert
@@ -116,16 +117,38 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
         stateHolder.updateSettings { it.copy(protectOttCoreDomains = enabled) }
     }
 
+    fun setAutoBypassOttApps(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(autoBypassOttApps = enabled) }
+        refreshInstalledAppBypassFlags()
+        if (stateHolder.vpnStatus.value == VpnStatus.ACTIVE) {
+            ShieldVpnService.reloadTunnel(app)
+        }
+        _toastMessage.value = if (enabled) {
+            "Auto-bypass enabled for VPN-strict OTT apps"
+        } else {
+            "Auto-bypass disabled for OTT apps"
+        }
+    }
+
+    fun setShowStallAlertsOnHome(enabled: Boolean) {
+        stateHolder.updateSettings { it.copy(showStallAlertsOnHome = enabled) }
+    }
+
     fun setShowNotificationCount(enabled: Boolean) {
         stateHolder.updateSettings { it.copy(showNotificationCount = enabled) }
     }
 
     fun dismissStallAlert() {
+        val current = stateHolder.stallAlert.value
+        if (current != null) {
+            ShieldVpnService.dismissStallDomain(app, current.domain)
+        }
         stateHolder.clearStallAlert()
     }
 
     fun allowStalledDomain(domain: String) {
         addAllowDomain(domain)
+        ShieldVpnService.dismissStallDomain(app, domain)
         stateHolder.clearStallAlert()
     }
 
@@ -255,20 +278,46 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleAppBypass(packageName: String) {
         stateHolder.updateSettings { s ->
-            val next = if (packageName in s.bypassedPackages) {
-                s.bypassedPackages - packageName
+            val isOtt = OttAppPresets.isKnownOttPackage(packageName)
+            val effective = stateHolder.effectiveBypassedPackages(s)
+            val currentlyBypassed = packageName in effective
+
+            if (isOtt && s.autoBypassOttApps) {
+                if (currentlyBypassed) {
+                    s.copy(
+                        bypassedPackages = s.bypassedPackages - packageName,
+                        unbypassedOttPackages = s.unbypassedOttPackages + packageName,
+                    )
+                } else {
+                    s.copy(
+                        unbypassedOttPackages = s.unbypassedOttPackages - packageName,
+                    )
+                }
             } else {
-                s.bypassedPackages + packageName
+                val nextManual = if (packageName in s.bypassedPackages) {
+                    s.bypassedPackages - packageName
+                } else {
+                    s.bypassedPackages + packageName
+                }
+                s.copy(bypassedPackages = nextManual)
             }
-            s.copy(bypassedPackages = next)
         }
-        val bypassed = stateHolder.settings.value.bypassedPackages
-        _installedApps.value = _installedApps.value.map {
-            it.copy(bypassed = it.packageName in bypassed)
-        }
-        val status = stateHolder.vpnStatus.value
-        if (status == VpnStatus.ACTIVE || status == VpnStatus.PAUSED) {
+        refreshInstalledAppBypassFlags()
+        if (stateHolder.vpnStatus.value == VpnStatus.ACTIVE) {
             ShieldVpnService.reloadTunnel(app)
+        }
+    }
+
+    private fun refreshInstalledAppBypassFlags() {
+        val currentSettings = stateHolder.settings.value
+        val effectiveBypass = stateHolder.effectiveBypassedPackages(currentSettings)
+        _installedApps.value = _installedApps.value.map { info ->
+            val isBypassed = info.packageName in effectiveBypass
+            val isAuto = currentSettings.autoBypassOttApps &&
+                OttAppPresets.isKnownOttPackage(info.packageName) &&
+                info.packageName !in currentSettings.unbypassedOttPackages &&
+                info.packageName !in currentSettings.bypassedPackages
+            info.copy(bypassed = isBypassed, isAutoBypassed = isAuto)
         }
     }
 
@@ -277,7 +326,8 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
             _isLoadingApps.value = true
             val list = withContext(Dispatchers.IO) {
                 val pm = app.packageManager
-                val bypassed = stateHolder.settings.value.bypassedPackages
+                val currentSettings = stateHolder.settings.value
+                val effectiveBypass = stateHolder.effectiveBypassedPackages(currentSettings)
                 val selfPkg = app.packageName
 
                 val leanbackPackages = run {
@@ -295,7 +345,7 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
                     .filter { it.packageName != selfPkg }
                     .filter { info ->
                         val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                        !isSys || info.packageName in launchable || info.packageName in bypassed
+                        !isSys || info.packageName in launchable || info.packageName in effectiveBypass
                     }
                     .map { info ->
                         val label = try {
@@ -305,15 +355,23 @@ class ShieldViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
                             info.packageName !in launchable
+                        val isOtt = OttAppPresets.isKnownOttPackage(info.packageName)
+                        val isAuto = currentSettings.autoBypassOttApps &&
+                            isOtt &&
+                            info.packageName !in currentSettings.unbypassedOttPackages &&
+                            info.packageName !in currentSettings.bypassedPackages
                         InstalledAppInfo(
                             packageName = info.packageName,
                             label = label,
                             isSystemApp = isSys,
-                            bypassed = info.packageName in bypassed,
+                            bypassed = info.packageName in effectiveBypass,
+                            isOttApp = isOtt,
+                            isAutoBypassed = isAuto,
                         )
                     }
                     .sortedWith(
                         compareByDescending<InstalledAppInfo> { it.bypassed }
+                            .thenByDescending { it.isOttApp }
                             .thenBy { it.label.lowercase(Locale.ROOT) }
                     )
                     .toList()

@@ -233,6 +233,8 @@ data class InstalledAppInfo(
     val label: String,
     val isSystemApp: Boolean,
     val bypassed: Boolean,
+    val isOttApp: Boolean = false,
+    val isAutoBypassed: Boolean = false,
 )
 
 data class ShieldStats(
@@ -256,8 +258,11 @@ data class ShieldSettings(
     val enableCache: Boolean = true,
     val autoUpdateLists: Boolean = true,
     val protectOttCoreDomains: Boolean = true,
+    val autoBypassOttApps: Boolean = true,
+    val showStallAlertsOnHome: Boolean = false,
     val showNotificationCount: Boolean = true,
     val bypassedPackages: Set<String> = emptySet(),
+    val unbypassedOttPackages: Set<String> = emptySet(),
     val customAllowlist: Set<String> = emptySet(),
     val customBlocklist: Set<String> = emptySet(),
     val pauseUntilMs: Long = 0L,

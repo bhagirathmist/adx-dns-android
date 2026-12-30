@@ -6,6 +6,7 @@ import com.shielddns.adblock.core.DnsFilterEngine
 import com.shielddns.adblock.core.DnsLogEntry
 import com.shielddns.adblock.core.FilterListConfig
 import com.shielddns.adblock.core.FilterRuleSource
+import com.shielddns.adblock.core.OttAppPresets
 import com.shielddns.adblock.core.ShieldSettings
 import com.shielddns.adblock.core.ShieldStats
 import com.shielddns.adblock.core.StallAlert
@@ -67,12 +68,27 @@ class ShieldStateHolder(
     }
 
     fun reportStallAlert(alert: StallAlert) {
+        if (!_settings.value.showStallAlertsOnHome) return
         _stallAlert.value = alert
+    }
+
+    fun expireStallAlertIfOld(nowMs: Long = System.currentTimeMillis()) {
+        val current = _stallAlert.value ?: return
+        if (!_settings.value.showStallAlertsOnHome || nowMs - current.detectedAtMs > STALL_ALERT_TTL_MS) {
+            _stallAlert.value = null
+        }
     }
 
     fun clearStallAlert() {
         _stallAlert.value = null
     }
+
+    fun effectiveBypassedPackages(settings: ShieldSettings = _settings.value): Set<String> =
+        OttAppPresets.effectiveBypassedPackages(
+            bypassedPackages = settings.bypassedPackages,
+            autoBypassOttApps = settings.autoBypassOttApps,
+            unbypassedOttPackages = settings.unbypassedOttPackages,
+        )
 
     fun refreshFilterListsFromPrefs() {
         _filterLists.value = prefs.loadFilterLists()
@@ -88,6 +104,9 @@ class ShieldStateHolder(
             strictEnabled = next.blockingProfile == BlockingProfile.STRICT,
             protectOttCore = next.protectOttCoreDomains,
         )
+        if (!next.showStallAlertsOnHome) {
+            _stallAlert.value = null
+        }
         _activeRuleCount.value = filterEngine.totalBlockedDomains
     }
 
@@ -181,5 +200,9 @@ class ShieldStateHolder(
         upstreamSampleCount.set(0L)
         _stats.value = ShieldStats()
         prefs.saveTotals(0L, 0L, 0L)
+    }
+
+    companion object {
+        const val STALL_ALERT_TTL_MS = 60_000L
     }
 }

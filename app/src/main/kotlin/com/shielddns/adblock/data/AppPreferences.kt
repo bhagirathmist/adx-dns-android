@@ -51,6 +51,14 @@ class AppPreferences(private val context: Context) {
                 }
             }
         }
+        if (currentVersion < 3) {
+            // Enable quiet Home mode (no unexpected stall pop-ups) & OTT auto-bypass
+            prefs.edit()
+                .putBoolean(KEY_AUTO_BYPASS_OTT_APPS, true)
+                .putBoolean(KEY_SHOW_STALL_BANNERS, false)
+                .putInt(KEY_PREFS_VERSION, 3)
+                .apply()
+        }
         syncBootMirror()
     }
 
@@ -72,8 +80,11 @@ class AppPreferences(private val context: Context) {
         enableCache = prefs.getBoolean(KEY_ENABLE_CACHE, true),
         autoUpdateLists = prefs.getBoolean(KEY_AUTO_UPDATE_LISTS, true),
         protectOttCoreDomains = prefs.getBoolean(KEY_PROTECT_OTT_CORE, true),
+        autoBypassOttApps = prefs.getBoolean(KEY_AUTO_BYPASS_OTT_APPS, true),
+        showStallAlertsOnHome = prefs.getBoolean(KEY_SHOW_STALL_BANNERS, false),
         showNotificationCount = prefs.getBoolean(KEY_SHOW_NOTIF_COUNT, true),
         bypassedPackages = prefs.getStringSet(KEY_BYPASSED_APPS, emptySet())?.toSet() ?: emptySet(),
+        unbypassedOttPackages = prefs.getStringSet(KEY_UNBYPASSED_OTT_APPS, emptySet())?.toSet() ?: emptySet(),
         customAllowlist = prefs.getStringSet(KEY_ALLOWLIST, emptySet())?.toSet() ?: emptySet(),
         customBlocklist = prefs.getStringSet(KEY_BLOCKLIST, emptySet())?.toSet() ?: emptySet(),
         pauseUntilMs = prefs.getLong(KEY_PAUSE_UNTIL, 0L),
@@ -89,8 +100,11 @@ class AppPreferences(private val context: Context) {
             .putBoolean(KEY_ENABLE_CACHE, settings.enableCache)
             .putBoolean(KEY_AUTO_UPDATE_LISTS, settings.autoUpdateLists)
             .putBoolean(KEY_PROTECT_OTT_CORE, settings.protectOttCoreDomains)
+            .putBoolean(KEY_AUTO_BYPASS_OTT_APPS, settings.autoBypassOttApps)
+            .putBoolean(KEY_SHOW_STALL_BANNERS, settings.showStallAlertsOnHome)
             .putBoolean(KEY_SHOW_NOTIF_COUNT, settings.showNotificationCount)
             .putStringSet(KEY_BYPASSED_APPS, settings.bypassedPackages.toHashSet())
+            .putStringSet(KEY_UNBYPASSED_OTT_APPS, settings.unbypassedOttPackages.toHashSet())
             .putStringSet(KEY_ALLOWLIST, settings.customAllowlist.toHashSet())
             .putStringSet(KEY_BLOCKLIST, settings.customBlocklist.toHashSet())
             .putLong(KEY_PAUSE_UNTIL, settings.pauseUntilMs)
@@ -188,8 +202,11 @@ class AppPreferences(private val context: Context) {
         private const val KEY_ENABLE_CACHE = "enable_cache"
         private const val KEY_AUTO_UPDATE_LISTS = "auto_update_lists"
         private const val KEY_PROTECT_OTT_CORE = "protect_ott_core"
+        private const val KEY_AUTO_BYPASS_OTT_APPS = "auto_bypass_ott_apps"
+        private const val KEY_SHOW_STALL_BANNERS = "show_stall_banners"
         private const val KEY_SHOW_NOTIF_COUNT = "show_notif_count"
         private const val KEY_BYPASSED_APPS = "bypassed_apps"
+        private const val KEY_UNBYPASSED_OTT_APPS = "unbypassed_ott_apps"
         private const val KEY_ALLOWLIST = "custom_allowlist"
         private const val KEY_BLOCKLIST = "custom_blocklist"
         private const val KEY_PAUSE_UNTIL = "pause_until_ms"

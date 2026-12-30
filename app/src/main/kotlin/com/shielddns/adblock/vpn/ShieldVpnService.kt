@@ -51,7 +51,9 @@ class ShieldVpnService : VpnService() {
     private val app by lazy { ShieldDnsApp.from(this) }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Any()
+    private val tunnelLock = Any()
     private val running = AtomicBoolean(false)
+    private val starting = AtomicBoolean(false)
     private val querySemaphore = Semaphore(128)
     private val stallDetector = StallLoopDetector()
 
@@ -105,8 +107,11 @@ class ShieldVpnService : VpnService() {
                     0L
                 }
                 app.stateHolder.updateSettings { it.copy(pauseUntilMs = pauseUntil) }
+                // Actually drop the local TUN interface while paused so even ultra-strict
+                // OTT / banking apps that scan global tun0 or TRANSPORT_VPN can open cleanly.
+                closeTunnelForPause()
                 app.stateHolder.setVpnStatus(VpnStatus.PAUSED)
-                updateNotification()
+                startForegroundCompat(buildNotification())
                 if (durationMs > 0L) schedulePauseAutoResume(durationMs)
                 return START_STICKY
             }
@@ -117,22 +122,30 @@ class ShieldVpnService : VpnService() {
                     app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
                     updateNotification()
                 } else {
-                    startVpnInternal()
+                    startVpnInternal(resetStats = false)
                 }
                 return START_STICKY
             }
             ACTION_RELOAD_VPN -> {
                 if (running.get()) {
-                    restartTunnelOnly()
-                } else {
-                    startVpnInternal()
+                    serviceScope.launch { restartTunnelOnly() }
                 }
                 return START_STICKY
+            }
+            ACTION_DISMISS_STALL -> {
+                intent.getStringExtra(EXTRA_DOMAIN)?.let { domain ->
+                    stallDetector.dismissDomain(domain)
+                }
+                return if (running.get() || app.stateHolder.vpnStatus.value == VpnStatus.PAUSED) {
+                    START_STICKY
+                } else {
+                    START_NOT_STICKY
+                }
             }
             else -> {
                 app.prefs.setVpnEnabledDesired(true)
                 app.stateHolder.updateSettings { it.copy(pauseUntilMs = 0L) }
-                startVpnInternal()
+                startVpnInternal(resetStats = true)
                 return START_STICKY
             }
         }
@@ -140,7 +153,8 @@ class ShieldVpnService : VpnService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Keep DNS protection alive if user swipes ADX away from Recents
-        if (AppPreferences.shouldAutoStartFromBoot(this)) {
+        val isPaused = app.ensureInitialized() && app.stateHolder.vpnStatus.value == VpnStatus.PAUSED
+        if (!isPaused && AppPreferences.shouldAutoStartFromBoot(this)) {
             scheduleQuickRestart()
         }
         super.onTaskRemoved(rootIntent)
@@ -163,67 +177,105 @@ class ShieldVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun startVpnInternal() {
+    private fun startVpnInternal(resetStats: Boolean = true) {
         startForegroundCompat(buildNotification())
         if (running.get()) {
             app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
             updateNotification()
             return
         }
+        if (!starting.compareAndSet(false, true)) {
+            return
+        }
 
         app.stateHolder.setVpnStatus(VpnStatus.STARTING)
-        app.stateHolder.resetSessionStats()
-        stallDetector.clear()
+        if (resetStats) {
+            app.stateHolder.resetSessionStats()
+            stallDetector.clear()
+        }
 
         serviceScope.launch {
-            if (app.filterEngine.totalBlockedDomains == 0) {
-                val count = app.blocklistManager.reloadActiveRules()
-                app.stateHolder.setActiveRuleCount(count)
-            }
+            try {
+                if (app.filterEngine.totalBlockedDomains == 0) {
+                    val count = app.blocklistManager.reloadActiveRules()
+                    app.stateHolder.setActiveRuleCount(count)
+                }
 
-            // Cold boot retry loop in case Wi-Fi/Ethernet isn't up yet on Smart TV boot
-            var established: ParcelFileDescriptor? = null
-            for (attempt in 1..6) {
-                if (!app.prefs.isVpnEnabledDesired()) return@launch
-                established = establishTunnel()
-                if (established != null) break
-                delay(attempt * 800L)
-            }
+                // Cold boot retry loop in case Wi-Fi/Ethernet isn't up yet on Smart TV boot
+                var established: ParcelFileDescriptor? = null
+                for (attempt in 1..6) {
+                    if (!app.prefs.isVpnEnabledDesired() ||
+                        app.stateHolder.vpnStatus.value == VpnStatus.PAUSED
+                    ) {
+                        return@launch
+                    }
+                    established = establishTunnel()
+                    if (established != null) break
+                    delay(attempt * 800L)
+                }
 
-            if (!app.prefs.isVpnEnabledDesired()) {
-                try { established?.close() } catch (_: Exception) {}
-                return@launch
-            }
+                if (!app.prefs.isVpnEnabledDesired() ||
+                    app.stateHolder.vpnStatus.value == VpnStatus.PAUSED
+                ) {
+                    try { established?.close() } catch (_: Exception) {}
+                    return@launch
+                }
 
-            if (established == null) {
-                app.stateHolder.setVpnStatus(
-                    VpnStatus.ERROR,
-                    "Could not establish local DNS VPN. Check VPN permission or other VPN apps."
-                )
-                stopSelf()
-                return@launch
-            }
+                if (established == null) {
+                    app.stateHolder.setVpnStatus(
+                        VpnStatus.ERROR,
+                        "Could not establish local DNS VPN. Check VPN permission or other VPN apps."
+                    )
+                    stopSelf()
+                    return@launch
+                }
 
-            vpnInterface = established
-            running.set(true)
-            app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
-            registerNetworkCallback()
-            startReaderLoop(established)
-            startNotificationUpdater()
-            updateNotification()
+                synchronized(tunnelLock) {
+                    vpnInterface = established
+                    running.set(true)
+                }
+                app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
+                registerNetworkCallback()
+                startReaderLoop(established)
+                startNotificationUpdater()
+                updateNotification()
+            } finally {
+                starting.set(false)
+            }
+        }
+    }
+
+    private fun closeTunnelForPause() {
+        notifJob?.cancel()
+        unregisterNetworkCallback()
+        if (app.ensureInitialized()) {
+            app.stateHolder.persistCurrentStats()
+            app.stateHolder.clearStallAlert()
+        }
+        synchronized(tunnelLock) {
+            running.set(false)
+            try {
+                vpnInterface?.close()
+            } catch (_: Exception) {
+            }
+            vpnInterface = null
+            readerThread = null
         }
     }
 
     private fun restartTunnelOnly() {
-        val oldPfd = vpnInterface
-        val newPfd = establishTunnel() ?: return
-        vpnInterface = newPfd
-        running.set(true)
-        try {
-            oldPfd?.close()
-        } catch (_: Exception) {
+        synchronized(tunnelLock) {
+            if (!running.get()) return
+            val oldPfd = vpnInterface
+            val newPfd = establishTunnel() ?: return
+            vpnInterface = newPfd
+            running.set(true)
+            try {
+                oldPfd?.close()
+            } catch (_: Exception) {
+            }
+            startReaderLoop(newPfd)
         }
-        startReaderLoop(newPfd)
         val status = if (app.stateHolder.isCurrentlyPaused()) VpnStatus.PAUSED else VpnStatus.ACTIVE
         app.stateHolder.setVpnStatus(status)
         updateNotification()
@@ -257,7 +309,7 @@ class ShieldVpnService : VpnService() {
             } catch (_: PackageManager.NameNotFoundException) {
             }
 
-            val bypassed = app.stateHolder.settings.value.bypassedPackages
+            val bypassed = app.stateHolder.effectiveBypassedPackages()
             for (pkg in bypassed) {
                 if (pkg == packageName) continue
                 try {
@@ -301,7 +353,11 @@ class ShieldVpnService : VpnService() {
                         val match = app.filterEngine.evaluate(dnsQuery.domain)
                         if (match.blocked) {
                             // Anti-stall adaptive response: avoids 0.0.0.0 hangs and detects retry loops
-                            val burst = stallDetector.recordBlockedHit(dnsQuery.domain, settings.responseMode)
+                            val burst = stallDetector.recordBlockedHit(
+                                domain = dnsQuery.domain,
+                                configuredMode = settings.responseMode,
+                                qType = dnsQuery.qType,
+                            )
                             val blockedDns = DnsPacket.buildBlockedResponse(dnsQuery, burst.effectiveMode)
                             val responseIp = IpPacket.buildUdpResponse(udpPacket, blockedDns)
                             writePacket(output, responseIp)
@@ -460,10 +516,12 @@ class ShieldVpnService : VpnService() {
         pauseWatcherJob?.cancel()
         pauseWatcherJob = serviceScope.launch {
             delay(durationMs)
-            if (running.get()) {
+            if (app.ensureInitialized() &&
+                app.stateHolder.vpnStatus.value == VpnStatus.PAUSED &&
+                app.prefs.isVpnEnabledDesired()
+            ) {
                 app.stateHolder.updateSettings { it.copy(pauseUntilMs = 0L) }
-                app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
-                updateNotification()
+                startVpnInternal(resetStats = false)
             }
         }
     }
@@ -500,14 +558,7 @@ class ShieldVpnService : VpnService() {
             while (running.get()) {
                 delay(4000L)
                 if (running.get()) {
-                    val settings = app.stateHolder.settings.value
-                    val shouldResume = app.stateHolder.vpnStatus.value == VpnStatus.PAUSED &&
-                        settings.pauseUntilMs > 0L &&
-                        System.currentTimeMillis() >= settings.pauseUntilMs
-                    if (shouldResume) {
-                        app.stateHolder.updateSettings { it.copy(pauseUntilMs = 0L) }
-                        app.stateHolder.setVpnStatus(VpnStatus.ACTIVE)
-                    }
+                    app.stateHolder.expireStallAlertIfOld()
                     updateNotification()
                 }
             }
@@ -645,7 +696,7 @@ class ShieldVpnService : VpnService() {
 
         val title = if (isPaused) "ADX is paused" else "ADX is protecting"
         val text = when {
-            isPaused -> "DNS queries forwarded without blocking"
+            isPaused -> "VPN tunnel off • OTT & banking apps run direct"
             showCount -> {
                 val avgText = if (stats.avgUpstreamMs > 0) " • ${stats.avgUpstreamMs}ms avg" else ""
                 "${stats.blockedQueries} blocked • ${stats.blockPercent}%$avgText"
@@ -692,7 +743,9 @@ class ShieldVpnService : VpnService() {
         const val ACTION_PAUSE = "com.shielddns.adblock.action.PAUSE"
         const val ACTION_RESUME = "com.shielddns.adblock.action.RESUME"
         const val ACTION_RELOAD_VPN = "com.shielddns.adblock.action.RELOAD_VPN"
+        const val ACTION_DISMISS_STALL = "com.shielddns.adblock.action.DISMISS_STALL"
         const val EXTRA_PAUSE_MS = "extra_pause_ms"
+        const val EXTRA_DOMAIN = "extra_domain"
 
         private const val CHANNEL_ID = "shielddns_vpn_channel"
         private const val NOTIFICATION_ID = 4201
@@ -726,8 +779,22 @@ class ShieldVpnService : VpnService() {
         }
 
         fun reloadTunnel(context: Context) {
-            val intent = Intent(context, ShieldVpnService::class.java).apply { action = ACTION_RELOAD_VPN }
-            context.startService(intent)
+            try {
+                val intent = Intent(context, ShieldVpnService::class.java).apply { action = ACTION_RELOAD_VPN }
+                context.startService(intent)
+            } catch (_: Exception) {
+            }
+        }
+
+        fun dismissStallDomain(context: Context, domain: String) {
+            try {
+                val intent = Intent(context, ShieldVpnService::class.java).apply {
+                    action = ACTION_DISMISS_STALL
+                    putExtra(EXTRA_DOMAIN, domain)
+                }
+                context.startService(intent)
+            } catch (_: Exception) {
+            }
         }
     }
 }

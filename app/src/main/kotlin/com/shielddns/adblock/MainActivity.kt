@@ -293,6 +293,8 @@ private fun ShieldRoot(
                     onToggleCache = { viewModel.setEnableCache(it) },
                     onToggleAutoUpdate = { viewModel.setAutoUpdateLists(it) },
                     onToggleOttCoreGuard = { viewModel.setProtectOttCore(it) },
+                    onToggleAutoBypassOttApps = { viewModel.setAutoBypassOttApps(it) },
+                    onToggleShowStallAlerts = { viewModel.setShowStallAlertsOnHome(it) },
                     onToggleNotifCount = { viewModel.setShowNotificationCount(it) },
                     onOpenAlwaysOnVpn = onOpenAlwaysOnVpn,
                     onOpenBatterySettings = onOpenBatterySettings,

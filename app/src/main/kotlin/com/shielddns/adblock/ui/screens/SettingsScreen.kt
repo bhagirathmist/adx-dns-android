@@ -75,6 +75,8 @@ fun SettingsScreen(
     onToggleCache: (Boolean) -> Unit,
     onToggleAutoUpdate: (Boolean) -> Unit,
     onToggleOttCoreGuard: (Boolean) -> Unit,
+    onToggleAutoBypassOttApps: (Boolean) -> Unit,
+    onToggleShowStallAlerts: (Boolean) -> Unit,
     onToggleNotifCount: (Boolean) -> Unit,
     onOpenAlwaysOnVpn: () -> Unit,
     onOpenBatterySettings: () -> Unit,
@@ -268,6 +270,20 @@ fun SettingsScreen(
                     )
                     SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
                     GroupedToggleRow(
+                        title = "Auto-bypass OTT apps",
+                        subtitle = "Excludes SonyLIV, JioHotstar, Zee5, Netflix & more from local VPN so they don't reject it.",
+                        checked = settings.autoBypassOttApps,
+                        onCheckedChange = onToggleAutoBypassOttApps,
+                    )
+                    SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
+                    GroupedToggleRow(
+                        title = "Stall banners on Shield",
+                        subtitle = "Show pop-up warnings on the home screen when a blocked domain retries. Always logged under Log → Stalls.",
+                        checked = settings.showStallAlertsOnHome,
+                        onCheckedChange = onToggleShowStallAlerts,
+                    )
+                    SubtleDivider(modifier = Modifier.padding(horizontal = Space.lg))
+                    GroupedToggleRow(
                         title = "Fast DNS cache + SWR",
                         subtitle = "Instant <1ms repeats with background refresh.",
                         checked = settings.enableCache,
@@ -322,7 +338,12 @@ fun SettingsScreen(
                             color = TextTertiary,
                         )
                         Text(
-                            text = "Note: Same-stream server-side video ads and play-bar markers inside encrypted DRM apps cannot be removed by DNS alone without root or ad-free plans.",
+                            text = "Note: If a strict OTT or banking app still detects VPN after bypass (by scanning Android's global tun0 interface), tap Pause 5m to drop the tunnel temporarily. Non-root VpnService apps cannot hide tun0 from Android OS; alternatively, Android's built-in Private DNS blocks ads without creating a VPN interface.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextTertiary,
+                        )
+                        Text(
+                            text = "Same-stream server-side video ads and play-bar markers inside encrypted DRM apps cannot be removed by DNS alone without root or ad-free plans.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextTertiary,
                         )

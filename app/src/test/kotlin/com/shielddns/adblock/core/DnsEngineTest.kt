@@ -97,22 +97,88 @@ class DnsEngineTest {
         val detector = StallLoopDetector()
         val t0 = 1_000_000L
 
-        val h1 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0)
+        val h1 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0, DnsPacket.TYPE_A)
         assertFalse(h1.isStallLoop)
+        assertFalse(h1.shouldEmitAlert)
         assertEquals(BlockResponseMode.REFUSED, h1.effectiveMode)
 
-        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 500)
-        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 1000)
+        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 500, DnsPacket.TYPE_A)
+        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 1000, DnsPacket.TYPE_A)
 
-        val h4 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 1500)
-        assertTrue(h4.isStallLoop)
-        assertTrue(h4.shouldEmitAlert)
+        val h4 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 1500, DnsPacket.TYPE_A)
+        assertFalse(h4.isStallLoop)
         assertEquals(BlockResponseMode.NXDOMAIN, h4.effectiveMode)
 
-        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 2000)
-        val h6 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 2500)
+        detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 2000, DnsPacket.TYPE_A)
+        val h6 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 2500, DnsPacket.TYPE_A)
+        assertTrue(h6.isStallLoop)
+        assertTrue(h6.shouldEmitAlert)
         assertEquals(BlockResponseMode.NODATA, h6.effectiveMode)
-        assertFalse(h6.shouldEmitAlert) // cooldown active
+
+        val h7 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 3000, DnsPacket.TYPE_A)
+        assertEquals(BlockResponseMode.NODATA, h7.effectiveMode)
+        assertFalse(h7.shouldEmitAlert) // cooldown active
+    }
+
+    @Test
+    fun stallLoopDetector_deduplicatesDualStackAndIgnoresHttpsProbes() {
+        val detector = StallLoopDetector()
+        val t0 = 2_000_000L
+
+        // Two real attempts firing A + AAAA + HTTPS simultaneously should only count as 2 retries
+        repeat(2) { i ->
+            val ts = t0 + i * 500L
+            detector.recordBlockedHit("sdk.out.usbla.net", BlockResponseMode.SMART_FAST_FAIL, ts, DnsPacket.TYPE_A)
+            detector.recordBlockedHit("sdk.out.usbla.net", BlockResponseMode.SMART_FAST_FAIL, ts, DnsPacket.TYPE_AAAA)
+            val probe = detector.recordBlockedHit("sdk.out.usbla.net", BlockResponseMode.SMART_FAST_FAIL, ts, DnsPacket.TYPE_HTTPS)
+            assertFalse(probe.isStallLoop)
+            assertFalse(probe.shouldEmitAlert)
+        }
+
+        val next = detector.recordBlockedHit("sdk.out.usbla.net", BlockResponseMode.SMART_FAST_FAIL, t0 + 1500L, DnsPacket.TYPE_A)
+        assertEquals(3, next.retryCount)
+        assertFalse(next.isStallLoop)
+        assertFalse(next.shouldEmitAlert)
+    }
+
+    @Test
+    fun stallLoopDetector_suppressesDismissedDomain() {
+        val detector = StallLoopDetector()
+        val t0 = 3_000_000L
+        detector.dismissDomain("sdk.out.usbla.net")
+
+        var lastEval: StallLoopDetector.BurstEvaluation? = null
+        repeat(7) { i ->
+            lastEval = detector.recordBlockedHit(
+                "sdk.out.usbla.net",
+                BlockResponseMode.SMART_FAST_FAIL,
+                t0 + i * 200L,
+                DnsPacket.TYPE_A,
+            )
+            assertFalse(lastEval!!.shouldEmitAlert)
+        }
+        assertTrue(lastEval!!.isStallLoop)
+        assertEquals(BlockResponseMode.NODATA, lastEval!!.effectiveMode)
+    }
+
+    @Test
+    fun ottAppPresets_computesEffectiveBypassWithOptOut() {
+        val auto = OttAppPresets.effectiveBypassedPackages(
+            bypassedPackages = setOf("com.example.bank"),
+            autoBypassOttApps = true,
+            unbypassedOttPackages = setOf("com.netflix.mediaclient"),
+        )
+        assertTrue("com.sonyliv" in auto)
+        assertTrue("in.startv.hotstar" in auto)
+        assertTrue("com.example.bank" in auto)
+        assertFalse("com.netflix.mediaclient" in auto)
+
+        val disabled = OttAppPresets.effectiveBypassedPackages(
+            bypassedPackages = setOf("com.example.bank"),
+            autoBypassOttApps = false,
+            unbypassedOttPackages = emptySet(),
+        )
+        assertEquals(setOf("com.example.bank"), disabled)
     }
 
     @Test

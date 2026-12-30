@@ -9,7 +9,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Apps
@@ -69,8 +67,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,7 +163,7 @@ fun HomeScreen(
     val statusSub = when (vpnStatus) {
         VpnStatus.ACTIVE -> "DNS-only local shield • Streams stay direct"
         VpnStatus.STARTING -> "Establishing on-device DNS interface"
-        VpnStatus.PAUSED -> "Forwarding queries without blocking"
+        VpnStatus.PAUSED -> "VPN tunnel off • OTT & banking apps run direct"
         VpnStatus.ERROR -> statusError ?: "Tap shield to retry"
         VpnStatus.STOPPED -> "Tap shield to activate zero-stall protection"
     }
@@ -190,30 +186,17 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.md),
-                ) {
-                    Image(
-                        painter = painterResource(com.shielddns.adblock.R.drawable.adx_brand_mark),
-                        contentDescription = "ADX",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp)),
+                Column {
+                    Text(
+                        text = "ADX",
+                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp),
+                        color = TextPrimary,
                     )
-                    Column {
-                        Text(
-                            text = "ADX",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 24.sp),
-                            color = TextPrimary,
-                        )
-                        Text(
-                            text = "${numFmt.format(activeRuleCount)} rules • ${settings.upstreamPreset.shortLabel} • ${settings.responseMode.shortLabel}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = TextSecondary,
-                        )
-                    }
+                    Text(
+                        text = "${numFmt.format(activeRuleCount)} rules • ${settings.upstreamPreset.shortLabel} • ${settings.responseMode.shortLabel}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextSecondary,
+                    )
                 }
 
                 Row(
@@ -238,8 +221,8 @@ fun HomeScreen(
                 }
             }
 
-            // Optional Stall Loop Alert Banner
-            if (stallAlert != null) {
+            // Optional Stall Loop Alert Banner (hidden by default for a clean Home screen)
+            if (settings.showStallAlertsOnHome && stallAlert != null) {
                 StallAlertCard(
                     alert = stallAlert,
                     onAllow = { onAllowStalledDomain(stallAlert.domain) },
@@ -526,30 +509,17 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.md),
-                    ) {
-                        Image(
-                            painter = painterResource(com.shielddns.adblock.R.drawable.adx_brand_mark),
-                            contentDescription = "ADX",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp)),
+                    Column {
+                        Text(
+                            text = "ADX",
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+                            color = TextPrimary,
                         )
-                        Column {
-                            Text(
-                                text = "ADX",
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-                                color = TextPrimary,
-                            )
-                            Text(
-                                text = if (vpnStatus == VpnStatus.ACTIVE) "On-Device • Active" else "On-Device • $statusLabel",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (vpnStatus == VpnStatus.ACTIVE) MintAccent else TextSecondary,
-                            )
-                        }
+                        Text(
+                            text = if (vpnStatus == VpnStatus.ACTIVE) "On-Device • Active" else "On-Device • $statusLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (vpnStatus == VpnStatus.ACTIVE) MintAccent else TextSecondary,
+                        )
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -586,8 +556,8 @@ fun HomeScreen(
                 }
             }
 
-            // Optional Live Stall Loop Banner
-            if (stallAlert != null) {
+            // Optional Live Stall Loop Banner (hidden by default for a clean Home screen)
+            if (settings.showStallAlertsOnHome && stallAlert != null) {
                 item {
                     StallAlertCard(
                         alert = stallAlert,
