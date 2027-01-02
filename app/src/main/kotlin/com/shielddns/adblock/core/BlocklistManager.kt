@@ -4,6 +4,9 @@ import android.content.Context
 import com.shielddns.adblock.R
 import com.shielddns.adblock.data.AppPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -72,27 +75,41 @@ class BlocklistManager(
         filterEngine.totalBlockedDomains
     }
 
+    fun hasMissingEnabledLists(): Boolean =
+        prefs.loadFilterLists().any { it.enabled && !listFile(it.id).exists() }
+
     suspend fun maybeAutoUpdateLists(): Boolean = withContext(Dispatchers.IO) {
         val settings = prefs.loadSettings()
         if (!settings.autoUpdateLists) return@withContext false
         val now = System.currentTimeMillis()
         val last = prefs.getLastAutoUpdateMs()
-        val anyMissing = prefs.loadFilterLists().any { it.enabled && !listFile(it.id).exists() }
+        val anyMissing = hasMissingEnabledLists()
         if (!anyMissing && now - last < AUTO_UPDATE_INTERVAL_MS) {
             return@withContext false
         }
-        updateAllEnabledLists()
-        prefs.setLastAutoUpdateMs(now)
-        true
+        val results = updateAllEnabledLists()
+        val succeeded = results.any { it.enabled && it.lastError == null && it.domainCount > 0 }
+        // Only record completion timestamp if at least one enabled list actually succeeded,
+        // so offline cold-boots on Smart TVs retry cleanly once Wi-Fi/Ethernet connects.
+        if (succeeded && !hasMissingEnabledLists()) {
+            prefs.setLastAutoUpdateMs(now)
+        }
+        succeeded
     }
 
     suspend fun updateAllEnabledLists(): List<FilterListConfig> = withContext(Dispatchers.IO) {
         val configs = prefs.loadFilterLists()
-        val updated = configs.map { cfg ->
-            if (!cfg.enabled) cfg else downloadAndSaveList(cfg)
+        val updated = coroutineScope {
+            configs.map { cfg ->
+                async(Dispatchers.IO) {
+                    if (!cfg.enabled) cfg else downloadAndSaveList(cfg)
+                }
+            }.awaitAll()
         }
         prefs.saveFilterLists(updated)
-        prefs.setLastAutoUpdateMs(System.currentTimeMillis())
+        if (updated.any { it.enabled && it.lastError == null && it.domainCount > 0 }) {
+            prefs.setLastAutoUpdateMs(System.currentTimeMillis())
+        }
         reloadActiveRules()
         updated
     }
@@ -182,7 +199,7 @@ class BlocklistManager(
     private fun listFile(id: String): File = File(listsDir, "$id.txt")
 
     companion object {
-        private const val MAX_DOMAINS_PER_LIST = 200_000
+        private const val MAX_DOMAINS_PER_LIST = 250_000
         private const val AUTO_UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
 
         fun defaultFilterLists(): List<FilterListConfig> = listOf(
@@ -195,9 +212,23 @@ class BlocklistManager(
             ),
             FilterListConfig(
                 id = "adaway_default",
-                name = "AdAway Default",
+                name = "AdAway Official Hosts",
                 description = "Classic mobile ad networks and tracker hosts list.",
                 url = "https://adaway.org/hosts.txt",
+                enabled = true,
+            ),
+            FilterListConfig(
+                id = "stevenblack",
+                name = "StevenBlack Unified Hosts",
+                description = "Unified adware, malware & tracker hosts list (used by AdAway).",
+                url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+                enabled = true,
+            ),
+            FilterListConfig(
+                id = "pgl_yoyo",
+                name = "Pete Lowe Ad Servers",
+                description = "Battle-tested lightweight ad server list (pgl.yoyo.org).",
+                url = "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext",
                 enabled = true,
             ),
             FilterListConfig(
@@ -226,13 +257,6 @@ class BlocklistManager(
                 name = "HaGeZi Multi Pro (Strict)",
                 description = "Maximum community protection — may need 1-tap Allow on strict OTT apps.",
                 url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt",
-                enabled = false,
-            ),
-            FilterListConfig(
-                id = "stevenblack",
-                name = "StevenBlack Hosts",
-                description = "Unified adware & malware hosts blocklist.",
-                url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
                 enabled = false,
             ),
         )

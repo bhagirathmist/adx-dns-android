@@ -64,7 +64,7 @@ class DnsEngineTest {
     fun buildBlockedResponse_zeroIpIpv4AndIpv6() {
         val qA = DnsPacket.parseQuery(buildDnsQueryBytes(0xABCD, "ad.example.com", DnsPacket.TYPE_A))!!
         val respA = DnsPacket.buildBlockedResponse(qA, BlockResponseMode.ZERO_IP)
-        assertEquals(0x81, respA[2].toInt() and 0xFF)
+        assertEquals(0x85, respA[2].toInt() and 0xFF) // QR=1, AA=1, RD=1
         assertEquals(0x00, respA[3].toInt() and 0x0F)
         assertEquals(1, ((respA[6].toInt() and 0xFF) shl 8) or (respA[7].toInt() and 0xFF))
         assertArrayEquals(ByteArray(4), respA.copyOfRange(respA.size - 4, respA.size))
@@ -79,17 +79,73 @@ class DnsEngineTest {
     fun buildBlockedResponse_smartFastFailNxdomainNodataRefused() {
         val q = DnsPacket.parseQuery(buildDnsQueryBytes(0x2222, "tracker.example.com", DnsPacket.TYPE_A))!!
 
+        // Smart fast-fail now returns RFC 2308 NOERROR + SOA authority record (NSCOUNT = 1)
         val smart = DnsPacket.buildBlockedResponse(q, BlockResponseMode.SMART_FAST_FAIL)
-        assertEquals(5, smart[3].toInt() and 0x0F) // Fast REFUSED default
+        assertEquals(0, smart[3].toInt() and 0x0F) // NOERROR
+        assertEquals(1, ((smart[8].toInt() and 0xFF) shl 8) or (smart[9].toInt() and 0xFF)) // NSCOUNT = 1 SOA
 
         val nx = DnsPacket.buildBlockedResponse(q, BlockResponseMode.NXDOMAIN)
-        assertEquals(3, nx[3].toInt() and 0x0F)
+        assertEquals(3, nx[3].toInt() and 0x0F) // NXDOMAIN
+        assertEquals(1, ((nx[8].toInt() and 0xFF) shl 8) or (nx[9].toInt() and 0xFF)) // NSCOUNT = 1 SOA
 
         val nodata = DnsPacket.buildBlockedResponse(q, BlockResponseMode.NODATA)
         assertEquals(0, nodata[3].toInt() and 0x0F)
+        assertEquals(1, ((nodata[8].toInt() and 0xFF) shl 8) or (nodata[9].toInt() and 0xFF))
 
         val refused = DnsPacket.buildBlockedResponse(q, BlockResponseMode.REFUSED)
         assertEquals(5, refused[3].toInt() and 0x0F)
+    }
+
+    @Test
+    fun extractCnameTargets_detectsCloakedTrackerDomain() {
+        // Minimal DNS response: metrics.site.com -> CNAME tracker.2o7.net
+        val q = buildDnsQueryBytes(0x4444, "metrics.site.com", DnsPacket.TYPE_A)
+        val target = byteArrayOf(
+            7, 't'.code.toByte(), 'r'.code.toByte(), 'a'.code.toByte(), 'c'.code.toByte(),
+            'k'.code.toByte(), 'e'.code.toByte(), 'r'.code.toByte(),
+            3, '2'.code.toByte(), 'o'.code.toByte(), '7'.code.toByte(),
+            3, 'n'.code.toByte(), 'e'.code.toByte(), 't'.code.toByte(),
+            0,
+        )
+        val answer = ByteArray(12 + target.size)
+        answer[0] = 0xC0.toByte(); answer[1] = 0x0C // pointer to question name
+        answer[2] = 0x00; answer[3] = 0x05 // TYPE CNAME
+        answer[4] = 0x00; answer[5] = 0x01 // CLASS IN
+        answer[6] = 0x00; answer[7] = 0x00; answer[8] = 0x00; answer[9] = 0x3C // TTL 60
+        answer[10] = 0x00; answer[11] = target.size.toByte()
+        target.copyInto(answer, 12)
+
+        val resp = ByteArray(q.size + answer.size)
+        q.copyInto(resp, 0)
+        resp[2] = 0x81.toByte()
+        resp[3] = 0x80.toByte()
+        resp[7] = 0x01 // ANCOUNT = 1
+        answer.copyInto(resp, q.size)
+
+        assertEquals(listOf("tracker.2o7.net"), DnsPacket.extractCnameTargets(resp))
+    }
+
+    @Test
+    fun filterEngine_blocksDohCanariesAndUnguardedOttAdSubdomains() {
+        val engine = DnsFilterEngine()
+        engine.updateRules(
+            allowlist = emptySet(),
+            customBlocklist = emptySet(),
+            blocklist = setOf("ads.hotstar.com", "ad.zee5.com", "metrics.netflix.com"),
+            ottAdBlocklist = setOf("hesads.akamaized.net", "jioads.akamaized.net"),
+            strictEnabled = false,
+            protectOttCore = true,
+        )
+        assertTrue(engine.evaluate("use-application-dns.net").blocked)
+        assertTrue(engine.evaluate("mask.icloud.com").blocked)
+        // Ad subdomains under OTT platforms are NO LONGER blanket-whitelisted!
+        assertTrue(engine.evaluate("ads.hotstar.com").blocked)
+        assertTrue(engine.evaluate("ad.zee5.com").blocked)
+        assertTrue(engine.evaluate("metrics.netflix.com").blocked)
+        // Core API/playback stays protected!
+        assertFalse(engine.evaluate("api.hotstar.com").blocked)
+        assertFalse(engine.evaluate("www.netflix.com").blocked)
+        assertFalse(engine.evaluate("hses.akamaized.net").blocked)
     }
 
     @Test
@@ -100,7 +156,7 @@ class DnsEngineTest {
         val h1 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0, DnsPacket.TYPE_A)
         assertFalse(h1.isStallLoop)
         assertFalse(h1.shouldEmitAlert)
-        assertEquals(BlockResponseMode.REFUSED, h1.effectiveMode)
+        assertEquals(BlockResponseMode.NODATA, h1.effectiveMode)
 
         detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 500, DnsPacket.TYPE_A)
         detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 1000, DnsPacket.TYPE_A)
@@ -113,10 +169,10 @@ class DnsEngineTest {
         val h6 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 2500, DnsPacket.TYPE_A)
         assertTrue(h6.isStallLoop)
         assertTrue(h6.shouldEmitAlert)
-        assertEquals(BlockResponseMode.NODATA, h6.effectiveMode)
+        assertEquals(BlockResponseMode.ZERO_IP, h6.effectiveMode)
 
         val h7 = detector.recordBlockedHit("loop.ad.test", BlockResponseMode.SMART_FAST_FAIL, t0 + 3000, DnsPacket.TYPE_A)
-        assertEquals(BlockResponseMode.NODATA, h7.effectiveMode)
+        assertEquals(BlockResponseMode.ZERO_IP, h7.effectiveMode)
         assertFalse(h7.shouldEmitAlert) // cooldown active
     }
 
@@ -159,7 +215,7 @@ class DnsEngineTest {
         }
         val result = lastEval!!
         assertTrue(result.isStallLoop)
-        assertEquals(BlockResponseMode.NODATA, result.effectiveMode)
+        assertEquals(BlockResponseMode.ZERO_IP, result.effectiveMode)
     }
 
     @Test

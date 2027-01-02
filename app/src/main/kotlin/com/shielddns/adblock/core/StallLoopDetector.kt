@@ -136,9 +136,9 @@ class StallLoopDetector {
     ): BlockResponseMode {
         return when (configuredMode) {
             BlockResponseMode.SMART_FAST_FAIL -> when {
-                retryCount >= NODATA_THRESHOLD -> BlockResponseMode.NODATA
+                retryCount >= ZERO_IP_THRESHOLD -> BlockResponseMode.ZERO_IP
                 retryCount >= NXDOMAIN_THRESHOLD -> BlockResponseMode.NXDOMAIN
-                else -> BlockResponseMode.REFUSED
+                else -> BlockResponseMode.NODATA
             }
             else -> configuredMode
         }
@@ -148,7 +148,7 @@ class StallLoopDetector {
         private const val WINDOW_MS = 8_000L
         private const val ALERT_COOLDOWN_MS = 60_000L
         const val NXDOMAIN_THRESHOLD = 4
-        const val NODATA_THRESHOLD = 6
+        const val ZERO_IP_THRESHOLD = 6
         const val STALL_THRESHOLD = 6
         private const val MAX_TRACKED_DOMAINS = 512
     }

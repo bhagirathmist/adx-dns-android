@@ -9,7 +9,7 @@ labels: bug
 - **Device Type:** Smartphone / Tablet / Android TV / TV Box
 - **Brand / Model:**
 - **Android Version:**
-- **ADX Version:** (e.g. `v4.3.0`)
+- **ADX Version:** (e.g. `v5.0.0`)
 
 ## Settings Used
 - **Mode:** Local VPN / Zero-VPN (Private DNS)

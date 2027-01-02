@@ -18,6 +18,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.shielddns.adblock.MainActivity
@@ -44,6 +45,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.net.Inet6Address
+import java.net.NetworkInterface
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -65,6 +68,8 @@ class ShieldVpnService : VpnService() {
     private var notifJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var activePhysicalNetwork: Network? = null
+    private var hasUnderlyingIpv6Dns: Boolean = false
+    private var watchdogJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -239,7 +244,17 @@ class ShieldVpnService : VpnService() {
                 registerNetworkCallback()
                 startReaderLoop(established)
                 startNotificationUpdater()
+                startTunnelWatchdog()
                 updateNotification()
+                // Auto-sync missing community blocklists (AdAway, StevenBlack, Pete Lowe, OISD, HaGeZi)
+                if (app.blocklistManager.hasMissingEnabledLists()) {
+                    serviceScope.launch {
+                        if (app.blocklistManager.maybeAutoUpdateLists()) {
+                            app.stateHolder.setActiveRuleCount(app.filterEngine.totalBlockedDomains)
+                            app.stateHolder.refreshFilterListsFromPrefs()
+                        }
+                    }
+                }
             } finally {
                 starting.set(false)
             }
@@ -248,6 +263,7 @@ class ShieldVpnService : VpnService() {
 
     private fun closeTunnelForPause() {
         notifJob?.cancel()
+        watchdogJob?.cancel()
         unregisterNetworkCallback()
         if (app.ensureInitialized()) {
             app.stateHolder.persistCurrentStats()
@@ -283,46 +299,62 @@ class ShieldVpnService : VpnService() {
     }
 
     private fun establishTunnel(): ParcelFileDescriptor? {
-        return try {
-            syncPhysicalNetworkInfo()
-            val builder = Builder()
-                .setSession(getString(R.string.vpn_session_name))
-                .setMtu(1500)
-                // DNS-only local VPN: video/OTT streams stay 100% direct on Wi-Fi/Ethernet!
-                .addAddress(VIRTUAL_IPV4_CLIENT, 32)
-                .addDnsServer(VIRTUAL_IPV4_DNS)
-                .addRoute(VIRTUAL_IPV4_DNS, 32)
-                .addAddress(VIRTUAL_IPV6_CLIENT, 128)
-                .addDnsServer(VIRTUAL_IPV6_DNS)
-                .addRoute(VIRTUAL_IPV6_DNS, 128)
-                .setBlocking(true)
+        syncPhysicalNetworkInfo()
+        val bypassed = app.stateHolder.effectiveBypassedPackages()
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                builder.setMetered(false)
-            }
-
-            activePhysicalNetwork?.let { net ->
-                builder.setUnderlyingNetworks(arrayOf(net))
-            }
-
+        // Try RFC 5735 TEST-NET /24 subnets (matching AdAway's DnsServerMapper) so virtual
+        // DNS addresses never collide with home/carrier/office 10.x.x.x LAN ranges and
+        // always stay cleanly inside the TUN interface subnet on every Android TV kernel.
+        for ((clientIp, dnsIp) in VIRTUAL_IPV4_SUBNETS) {
             try {
-                builder.addDisallowedApplication(packageName)
-            } catch (_: PackageManager.NameNotFoundException) {
-            }
+                val builder = Builder()
+                    .setSession(getString(R.string.vpn_session_name))
+                    .setMtu(1500)
+                    // Explicitly allow both IP families (critical fix matching AdAway VpnBuilder)
+                    .allowFamily(OsConstants.AF_INET)
+                    .allowFamily(OsConstants.AF_INET6)
+                    // DNS-only local VPN: video/OTT streams stay 100% direct on Wi-Fi/Ethernet
+                    .addAddress(clientIp, 24)
+                    .addDnsServer(dnsIp)
+                    .addRoute(dnsIp, 32)
+                    .setBlocking(true)
 
-            val bypassed = app.stateHolder.effectiveBypassedPackages()
-            for (pkg in bypassed) {
-                if (pkg == packageName) continue
+                // Only add IPv6 DNS alias when the underlying network actually has IPv6 DNS,
+                // avoiding broken-IPv6 leaks/stalls on IPv4-only routers and TV boxes.
+                if (hasUnderlyingIpv6Dns) {
+                    builder
+                        .addAddress(VIRTUAL_IPV6_CLIENT, 120)
+                        .addDnsServer(VIRTUAL_IPV6_DNS)
+                        .addRoute(VIRTUAL_IPV6_DNS, 128)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    builder.setMetered(false)
+                }
+
+                activePhysicalNetwork?.let { net ->
+                    builder.setUnderlyingNetworks(arrayOf(net))
+                }
+
                 try {
-                    builder.addDisallowedApplication(pkg)
+                    builder.addDisallowedApplication(packageName)
                 } catch (_: PackageManager.NameNotFoundException) {
                 }
-            }
 
-            builder.establish()
-        } catch (_: Exception) {
-            null
+                for (pkg in bypassed) {
+                    if (pkg == packageName) continue
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (_: PackageManager.NameNotFoundException) {
+                    }
+                }
+
+                val pfd = builder.establish()
+                if (pfd != null) return pfd
+            } catch (_: Exception) {
+            }
         }
+        return null
     }
 
     private fun startReaderLoop(pfd: ParcelFileDescriptor) {
@@ -353,26 +385,41 @@ class ShieldVpnService : VpnService() {
                     if (!isPaused) {
                         val match = app.filterEngine.evaluate(dnsQuery.domain)
                         if (match.blocked) {
-                            // Anti-stall adaptive response: avoids 0.0.0.0 hangs and detects retry loops
-                            val burst = stallDetector.recordBlockedHit(
-                                domain = dnsQuery.domain,
-                                configuredMode = settings.responseMode,
-                                qType = dnsQuery.qType,
-                            )
-                            val blockedDns = DnsPacket.buildBlockedResponse(dnsQuery, burst.effectiveMode)
+                            val isDohCanary = dnsQuery.domain in DnsFilterEngine.DOH_BYPASS_CANARIES
+                            val blockedDns: ByteArray
+                            val responseLabel: String
+                            val isStallLoop: Boolean
+
+                            if (isDohCanary && dnsQuery.domain == "use-application-dns.net") {
+                                // Per Mozilla RFC: NXDOMAIN disables Firefox internal DoH cleanly
+                                blockedDns = DnsPacket.buildNxdomainResponse(dnsQuery)
+                                responseLabel = "DoH-Off"
+                                isStallLoop = false
+                            } else {
+                                // Anti-stall RFC 2308 negative-cache response (NOERROR+SOA -> NXDOMAIN+SOA -> 0.0.0.0)
+                                val burst = stallDetector.recordBlockedHit(
+                                    domain = dnsQuery.domain,
+                                    configuredMode = settings.responseMode,
+                                    qType = dnsQuery.qType,
+                                )
+                                blockedDns = DnsPacket.buildBlockedResponse(dnsQuery, burst.effectiveMode)
+                                responseLabel = burst.effectiveMode.shortLabel
+                                isStallLoop = burst.isStallLoop
+
+                                if (burst.shouldEmitAlert) {
+                                    app.stateHolder.reportStallAlert(
+                                        StallAlert(
+                                            domain = dnsQuery.domain,
+                                            retryCount = burst.retryCount,
+                                            detectedAtMs = System.currentTimeMillis(),
+                                            adaptedMode = burst.effectiveMode,
+                                        )
+                                    )
+                                }
+                            }
+
                             val responseIp = IpPacket.buildUdpResponse(udpPacket, blockedDns)
                             writePacket(output, responseIp)
-
-                            if (burst.shouldEmitAlert) {
-                                app.stateHolder.reportStallAlert(
-                                    StallAlert(
-                                        domain = dnsQuery.domain,
-                                        retryCount = burst.retryCount,
-                                        detectedAtMs = System.currentTimeMillis(),
-                                        adaptedMode = burst.effectiveMode,
-                                    )
-                                )
-                            }
 
                             app.stateHolder.recordQuery(
                                 domain = dnsQuery.domain,
@@ -381,8 +428,8 @@ class ShieldVpnService : VpnService() {
                                 source = match.source,
                                 matchedRule = match.matchedRule,
                                 latencyMs = 0L,
-                                responseUsed = burst.effectiveMode.shortLabel,
-                                isStallLoop = burst.isStallLoop,
+                                responseUsed = responseLabel,
+                                isStallLoop = isStallLoop,
                             )
                             continue
                         }
@@ -405,15 +452,54 @@ class ShieldVpnService : VpnService() {
                                     enableCache = settings.enableCache,
                                 )
                                 val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L)
-                                val replyBytes = res?.response ?: DnsPacket.buildServFailResponse(dnsQuery)
+                                val upstreamBytes = res?.response
+
+                                // CNAME cloaking inspection (beats standard hosts blockers like AdAway!)
+                                // Skip if the original queried domain was explicitly allowlisted or core-guarded.
+                                val isExplicitlySafe = match.source == FilterRuleSource.ALLOWLIST ||
+                                    match.source == FilterRuleSource.OTT_SAFE_GUARD
+                                if (upstreamBytes != null && !isExplicitlySafe) {
+                                    val cnames = DnsPacket.extractCnameTargets(upstreamBytes)
+                                    var blockedCname: String? = null
+                                    var blockedCnameSource = FilterRuleSource.BLOCKLIST
+                                    for (target in cnames) {
+                                        val cm = app.filterEngine.evaluate(target)
+                                        if (cm.blocked) {
+                                            blockedCname = cm.matchedRule ?: target
+                                            blockedCnameSource = cm.source
+                                            break
+                                        }
+                                    }
+                                    if (blockedCname != null) {
+                                        val burst = stallDetector.recordBlockedHit(
+                                            domain = dnsQuery.domain,
+                                            configuredMode = settings.responseMode,
+                                            qType = dnsQuery.qType,
+                                        )
+                                        val blockedDns = DnsPacket.buildBlockedResponse(dnsQuery, burst.effectiveMode)
+                                        writePacket(output, IpPacket.buildUdpResponse(udpPacket, blockedDns))
+                                        app.stateHolder.recordQuery(
+                                            domain = dnsQuery.domain,
+                                            qTypeName = dnsQuery.qTypeName,
+                                            decision = DnsDecision.BLOCKED,
+                                            source = blockedCnameSource,
+                                            matchedRule = "CNAME→$blockedCname",
+                                            latencyMs = elapsed,
+                                            responseUsed = "CNAME",
+                                            isStallLoop = burst.isStallLoop,
+                                        )
+                                        return@launch
+                                    }
+                                }
+
+                                val replyBytes = upstreamBytes ?: DnsPacket.buildServFailResponse(dnsQuery)
                                 val responseIp = IpPacket.buildUdpResponse(udpPacket, replyBytes)
                                 writePacket(output, responseIp)
 
                                 val decision = when {
-                                    res?.response == null -> DnsDecision.ERROR
+                                    upstreamBytes == null -> DnsDecision.ERROR
                                     res.fromCache -> DnsDecision.CACHED
-                                    match.source == FilterRuleSource.ALLOWLIST ||
-                                        match.source == FilterRuleSource.OTT_SAFE_GUARD -> DnsDecision.ALLOWLISTED
+                                    isExplicitlySafe -> DnsDecision.ALLOWLISTED
                                     else -> DnsDecision.ALLOWED
                                 }
                                 app.stateHolder.recordQuery(
@@ -509,8 +595,41 @@ class ShieldVpnService : VpnService() {
     }
 
     private fun updateResolverDnsFromLink(linkProps: LinkProperties?) {
-        val dnsIps = linkProps?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
+        val servers = linkProps?.dnsServers.orEmpty()
+        hasUnderlyingIpv6Dns = servers.any { it is Inet6Address }
+        val dnsIps = servers.mapNotNull { it.hostAddress }
         resolver?.updateUnderlyingDnsServers(dnsIps)
+    }
+
+    /**
+     * Lightweight tunnel watchdog inspired by AdAway's VpnConnectionMonitor:
+     * detects if Android TV sleep/wake drops the `tunX` interface and rebuilds it cleanly.
+     */
+    private fun startTunnelWatchdog() {
+        watchdogJob?.cancel()
+        watchdogJob = serviceScope.launch {
+            while (running.get()) {
+                delay(15_000L)
+                if (!running.get() || app.stateHolder.vpnStatus.value != VpnStatus.ACTIVE) continue
+                val hasUpTun = try {
+                    val ifaces = NetworkInterface.getNetworkInterfaces()
+                    var found = false
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        val iface = ifaces.nextElement()
+                        if (iface.name.startsWith("tun") && iface.isUp) {
+                            found = true
+                            break
+                        }
+                    }
+                    found
+                } catch (_: Exception) {
+                    true
+                }
+                if (!hasUpTun && running.get()) {
+                    restartTunnelOnly()
+                }
+            }
+        }
     }
 
     private fun schedulePauseAutoResume(durationMs: Long) {
@@ -576,6 +695,7 @@ class ShieldVpnService : VpnService() {
                 .build()
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
+                    val prevIpv6 = hasUnderlyingIpv6Dns
                     activePhysicalNetwork = network
                     try {
                         setUnderlyingNetworks(arrayOf(network))
@@ -583,11 +703,34 @@ class ShieldVpnService : VpnService() {
                     } catch (_: Exception) {
                     }
                     resolver?.clearCache()
+                    // Rebuild tunnel if IPv6 DNS availability changed (e.g. cellular <-> IPv4-only Wi-Fi)
+                    if (running.get() &&
+                        app.stateHolder.vpnStatus.value == VpnStatus.ACTIVE &&
+                        prevIpv6 != hasUnderlyingIpv6Dns
+                    ) {
+                        serviceScope.launch { restartTunnelOnly() }
+                    }
+                    // Retry missing community blocklists immediately when network comes back on TV boot
+                    if (app.blocklistManager.hasMissingEnabledLists()) {
+                        serviceScope.launch {
+                            if (app.blocklistManager.maybeAutoUpdateLists()) {
+                                app.stateHolder.setActiveRuleCount(app.filterEngine.totalBlockedDomains)
+                                app.stateHolder.refreshFilterListsFromPrefs()
+                            }
+                        }
+                    }
                 }
 
                 override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
                     if (network == activePhysicalNetwork) {
+                        val prevIpv6 = hasUnderlyingIpv6Dns
                         updateResolverDnsFromLink(linkProperties)
+                        if (running.get() &&
+                            app.stateHolder.vpnStatus.value == VpnStatus.ACTIVE &&
+                            prevIpv6 != hasUnderlyingIpv6Dns
+                        ) {
+                            serviceScope.launch { restartTunnelOnly() }
+                        }
                     }
                 }
 
@@ -617,6 +760,7 @@ class ShieldVpnService : VpnService() {
         running.set(false)
         pauseWatcherJob?.cancel()
         notifJob?.cancel()
+        watchdogJob?.cancel()
         unregisterNetworkCallback()
         if (app.ensureInitialized()) {
             app.stateHolder.persistCurrentStats()
@@ -753,10 +897,15 @@ class ShieldVpnService : VpnService() {
         private const val CHANNEL_ID = "shielddns_vpn_channel"
         private const val NOTIFICATION_ID = 4201
 
-        private const val VIRTUAL_IPV4_CLIENT = "10.111.222.2"
-        private const val VIRTUAL_IPV4_DNS = "10.111.222.1"
-        private const val VIRTUAL_IPV6_CLIENT = "fd12:3456:789a::2"
-        private const val VIRTUAL_IPV6_DNS = "fd12:3456:789a::1"
+        // RFC 5735 TEST-NET /24 blocks (guaranteed never to conflict with LAN 10.x/192.168.x)
+        private val VIRTUAL_IPV4_SUBNETS = listOf(
+            "192.0.2.1" to "192.0.2.2",
+            "198.51.100.1" to "198.51.100.2",
+            "203.0.113.1" to "203.0.113.2",
+        )
+        // RFC 3849 documentation IPv6 prefix (added only when underlying network has IPv6 DNS)
+        private const val VIRTUAL_IPV6_CLIENT = "2001:db8::1"
+        private const val VIRTUAL_IPV6_DNS = "2001:db8::2"
 
         fun start(context: Context) {
             val intent = Intent(context, ShieldVpnService::class.java).apply { action = ACTION_START }

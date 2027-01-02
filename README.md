@@ -18,23 +18,30 @@ Pure OLED black (`#000000`) · Zero Root · DNS-Only Local VPN · Anti-Stall Str
 
 ---
 
-## Download ADX (`v4.3.0`)
+## Download ADX (`v5.0.0`)
 
-Both **Android Smartphones** and **Android Smart TVs** use the same universal APK (`19.31 MB`, `com.adx.dns`, debug-signed build).
+Both **Android Smartphones** and **Android Smart TVs** use the same universal APK (`19.35 MB`, `com.adx.dns`, debug-signed build).
 
 | Device | Download Link | Recommended Setup |
 | --- | --- | --- |
-| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v4.3.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.3.0/ADX-v4.3.0-debug.apk) | Allow unknown apps → Install → Tap **Start** (strict VPN-checking apps are auto-bypassed; other OTTs stay filtered) |
-| **Android TV / Google TV / TV Box** | [**Download ADX APK for Android Smart TV (`v4.3.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.3.0/ADX-v4.3.0-debug.apk) | Sideload via USB/Downloader/ADB → Enable **Always-On VPN** (or copy **TV Private DNS ADB** command) |
+| **Android Smartphone & Tablet** | [**Download ADX APK for Smartphone (`v5.0.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v5.0.0/ADX-v5.0.0-debug.apk) | Allow unknown apps → Install → Tap **Start** (strict VPN-checking apps are auto-bypassed; other OTTs stay filtered) |
+| **Android TV / Google TV / TV Box** | [**Download ADX APK for Android Smart TV (`v5.0.0`)**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v5.0.0/ADX-v5.0.0-debug.apk) | Sideload via USB/Downloader/ADB → Enable **Always-On VPN** (or copy **TV Private DNS ADB** command) |
 
-> **Verify download (SHA-256):** `740E50E25FFB0270996D9C747339A5CB26C93572C253BABFE0A372BBCD171208`  
-> **Latest release:** [ADX v4.3.0](https://github.com/bhagirathmist/adx-dns-android/releases/tag/v4.3.0) · **All releases:** [GitHub Releases](https://github.com/bhagirathmist/adx-dns-android/releases)  
-> **Upgrading:** Upgrades directly over `v4.1.0`–`v4.2.1` debug APKs. If coming from `ADX v4.0.0` (release-signed), uninstall `v4.0.0` first.
+> **Verify download (SHA-256):** `CBCA817CF6C2AB3E81F3C5D02EDFAED7E2B64AFC2D08BA3E7937B56D1220A378`  
+> **Latest release:** [ADX v5.0.0](https://github.com/bhagirathmist/adx-dns-android/releases/tag/v5.0.0) · **All releases:** [GitHub Releases](https://github.com/bhagirathmist/adx-dns-android/releases)  
+> **Upgrading:** Upgrades directly over `v4.1.0`–`v4.3.0` debug APKs. If coming from `ADX v4.0.0` (release-signed), uninstall `v4.0.0` first.
 
-### What's New in `v4.3.0`
-- **22 worldwide languages + RTL:** Full native translations across **English, हिन्दी (Hindi), Español, Português, Français, Deutsch, العربية (Arabic, RTL), Русский, 日本語, 한국어, 中文（简体）, Bahasa Indonesia, Türkçe, Italiano, বাংলা (Bengali), தமிழ் (Tamil), తెలుగు (Telugu), मराठी (Marathi), ગુજરાતી (Gujarati), Tiếng Việt, ไทย (Thai), and اردو (Urdu, RTL)**.
-- **In-app Language picker & Android 13+ per-app locale:** Switch languages anytime inside **Settings → Language** (works on Android 7–16 including Android TV) or via Android OS App Languages (`locales_config.xml`). Notifications and Quick Settings tile follow your chosen language too.
-- **Includes all `v4.2.x` upgrades:** Priority OTT ad-subdomain layer, removed blanket `akamaized.net` guard, **HaGeZi Multi Normal** default, **StreamNoAds (OTT Extras)** optional list, **Zero-VPN Mode (Android Private DNS)**, surgical VPN-strict auto-bypass, quiet Home screen, Pause 5m drops `tun0`, and clean Home header.
+### What's New in `v5.0.0`
+A ground-up VPN & DNS engine overhaul audited against AdAway and engineered to surpass standard hosts blockers on both **Android Smart TVs** and **smartphones**:
+- **RFC 2308 negative-cache blocking (`NOERROR + SOA`):** Replaces raw `REFUSED` with authoritative `NOERROR + SOA` (`adx.local.invalid.`, 10s TTL) and `NXDOMAIN + SOA` so Android's `DnsResolver`, Chrome, and TV WebViews honor blocks cleanly without retrying or bypassing ADX. Adaptive anti-stall rotates `NODATA → NXDOMAIN → 0.0.0.0`.
+- **AdAway-grade TUN & IPv6 reliability:** Uses RFC 5735 TEST-NET `/24` subnets (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) with fallback, explicit `allowFamily(AF_INET)` + `allowFamily(AF_INET6)`, and **conditional IPv6 DNS** (`2001:db8::/120`) that rebuilds automatically when IPv6 DNS arrives via SLAAC/DHCPv6 or changes across networks.
+- **Real-time CNAME cloaking blocking** *(beyond AdAway)*: Inspects `CNAME` targets inside upstream DNS replies and blocks trackers disguised behind first-party subdomains (explicitly allowlisted & core playback domains stay untouched).
+- **DoH canary blocking** *(beyond AdAway)*: Cleanly blocks browser/OS DoH bypass canaries (`use-application-dns.net` via `NXDOMAIN`, Apple iCloud Private Relay canaries) so clients keep using ADX.
+- **Narrowly scoped OTT Core Guard:** Protects only essential playback/API/DRM subdomains instead of entire root domains, allowing ad/analytics subdomains under streaming platforms to be blocked.
+- **5 parallel default filter lists:** **OISD Small**, **AdAway Official Hosts**, **StevenBlack Unified Hosts**, **Pete Lowe Ad Servers (`pgl.yoyo.org`)**, and **HaGeZi Multi Normal** download in parallel (250k domain cap per list) with expanded offline Smart TV OEM/ACR telemetry & attribution domains.
+- **TV offline cold-boot recovery & TUN watchdog:** Only marks list updates complete when downloads succeed, retries missing lists immediately when network returns, and monitors `tun*` every 15s to rebuild dropped tunnels after TV sleep/wake.
+- **Live Private DNS conflict warning** *(beyond AdAway)*: Shows an amber warning on Home when custom Android **Private DNS** is active at the same time as Local VPN (since Private DNS overrides `VpnService` DNS).
+- **Includes all `v4.3.0` features:** 22 worldwide languages with RTL (`values` + 21 locales), in-app Language picker, Zero-VPN Private DNS Mode, surgical VPN-strict auto-bypass, and Pause 5m `tun0` drop.
 
 ---
 
@@ -47,7 +54,7 @@ Both **Android Smartphones** and **Android Smart TVs** use the same universal AP
 </p>
 
 <p align="center">
-  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v4.3.0 adds 22-language support with RTL, updates the Home header, adds Zero-VPN Private DNS Mode, and narrows default auto-bypass to VPN-strict apps only.</i></sub>
+  <sub><i>Left: Android Smartphone (1080×2400 OLED UI) &nbsp;·&nbsp; Right: Android TV (1920×1080 D-pad cinema dashboard). Previews captured from pre-rename build v3.1.1; v5.0.0 adds the AdAway-parity+ DNS/VPN engine (CNAME cloaking & DoH canary blocking, RFC 2308 negative caching, TUN watchdog, Private DNS conflict banner), 22-language support with RTL, Zero-VPN Mode, and surgical VPN-strict auto-bypass.</i></sub>
 </p>
 
 ---
@@ -61,10 +68,10 @@ Unlike heavy system-wide proxies that slow down streaming or drain battery, ADX 
 ### Key Highlights
 
 - **Pure OLED Black (`#000000`) Design**: Minimal 8px grid, floating pill bottom dock (Phone), floating vertical capsule dock & zero-scroll 2-column dashboard (TV), tabular live numerals, and crisp D-pad remote focus rings.
-- **Zero-Stall Engine (`SMART_FAST_FAIL`)**: Rejects blocked ad domains immediately with `REFUSED` instead of `0.0.0.0` hangs that stall ExoPlayer/OkHttp, and adaptively rotates `REFUSED → NXDOMAIN → NODATA` on rapid retry loops.
+- **Zero-Stall Engine (`SMART_FAST_FAIL`)**: Rejects blocked ad domains immediately with RFC 2308 `NOERROR + SOA` negative caching instead of `0.0.0.0` hangs that stall ExoPlayer/OkHttp, and adaptively rotates `NODATA → NXDOMAIN → 0.0.0.0` on rapid retry loops.
 - **Live Stall Loop Detector**: Detects when an app repeatedly retries a blocked domain (`4+` times in `6s`) and surfaces a one-tap **Allow & Fix Stall** banner.
 - **CDN-Aware Fast DNS (`Auto Fastest`)**: Races your Wi-Fi/ISP DNS (closest regional OTT CDN edge) against `8.8.8.8` / `1.1.1.1` with hedged failover, DoH bootstrap IPs, DoH circuit breaker, in-flight query coalescing, and a 2,048-entry Stale-While-Revalidate cache.
-- **OTT Safe & Strict Profiles**: Built-in offline starter list plus one-tap updates for **OISD Small**, **AdAway Default**, **HaGeZi Multi Normal**, **OISD Big**, **HaGeZi Multi Pro**, **StevenBlack**, and custom `https://` lists.
+- **OTT Safe & Strict Profiles**: Built-in offline starter list plus 5 parallel default lists (**OISD Small**, **AdAway Official Hosts**, **StevenBlack Unified Hosts**, **Pete Lowe Ad Servers**, and **HaGeZi Multi Normal**) and optional **StreamNoAds**, **OISD Big**, **HaGeZi Multi Pro**, plus custom `https://` lists.
 - **Per-App Bypass (Split Tunneling)**: Exclude any app (e.g., banking or strict DRM apps) in one tap — implemented with scoped `<queries>` rather than `QUERY_ALL_PACKAGES`.
 - **Reliable Auto-Start**: Direct-Boot aware (`LOCKED_BOOT_COMPLETED`, `BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `USER_UNLOCKED`) using Device-Protected Storage, plus quick links to Android's native **Always-On VPN** and battery settings.
 - **Privacy First**: 100% on-device DNS filtering, zero accounts, zero remote servers, zero analytics/telemetry, HTTPS-only (`usesCleartextTraffic="false"`), and `allowBackup="false"`.
@@ -97,9 +104,9 @@ flowchart LR
     A -. "Actual 4K Video & App Traffic (bypasses VPN directly)" .-> I["Internet / OTT CDN"]
 ```
 
-1. Only virtual DNS IP addresses (`10.111.222.1/32` and `fd12:3456:789a::1/128`) enter ADX's local VPN interface.
-2. Allowed domains are resolved via your fastest available upstream DNS (ISP/router DNS raced with `8.8.8.8` / `1.1.1.1`, or encrypted DoH presets: Cloudflare, Quad9, AdGuard, Google, or custom).
-3. Blocked domains receive an instant fast-fail DNS response (`REFUSED` / `NXDOMAIN` / `NODATA` / `0.0.0.0`) so ad SDKs don't stall playback.
+1. Only virtual DNS IP addresses (RFC 5735 TEST-NET `/24`, e.g. `192.0.2.2/32`, and conditional `2001:db8::2/128` when the network has IPv6 DNS) enter ADX's local VPN interface.
+2. Allowed domains are resolved via your fastest available upstream DNS (ISP/router DNS raced with `8.8.8.8` / `1.1.1.1`, or encrypted DoH presets: Cloudflare, Quad9, AdGuard, Google, or custom), with real-time `CNAME` cloaking inspection on upstream replies.
+3. Blocked domains receive an instant RFC 2308 negative-cache fast-fail response (`NOERROR + SOA` / `NXDOMAIN + SOA` / `0.0.0.0`) so ad SDKs don't stall playback or trigger secondary-DNS bypass retries.
 4. Video segments, casting, and local LAN traffic never pass through the VPN interface.
 
 ---
@@ -120,22 +127,22 @@ flowchart LR
 ## Quick Installation & Auto-Start Setup
 
 ### Android Smartphone
-1. Download and install [**ADX-v4.3.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.3.0/ADX-v4.3.0-debug.apk) *(uninstall `v4.0.0` or earlier `ShieldDNS` builds first)*.
+1. Download and install [**ADX-v5.0.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v5.0.0/ADX-v5.0.0-debug.apk) *(upgrades directly over `v4.1.0`–`v4.3.0`; uninstall `v4.0.0` or earlier `ShieldDNS` builds first)*.
 2. Open **ADX**, tap **Start**, and approve Android's local VPN prompt.
-3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX *(or use **Zero-VPN Mode** inside ADX Settings for strict streaming & banking apps)*.
+3. Go to **Android Settings → Network & Internet → Private DNS** and set it to **Off** so apps route DNS through ADX *(ADX displays an amber warning on Home if Private DNS is overriding Local VPN; or use **Zero-VPN Mode** inside ADX Settings for strict streaming & banking apps)*.
 4. *(Recommended)* Open **Always-On VPN** from ADX and enable **Always-on VPN** for ADX so it starts automatically on reboot.
 
 ### Android Smart TV / TV Box
-1. Sideload [**ADX-v4.3.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v4.3.0/ADX-v4.3.0-debug.apk) via USB, Downloader, or ADB:
+1. Sideload [**ADX-v5.0.0-debug.apk**](https://github.com/bhagirathmist/adx-dns-android/releases/download/v5.0.0/ADX-v5.0.0-debug.apk) via USB, Downloader, or ADB:
    ```powershell
-   adb install ADX-v4.3.0-debug.apk
+   adb install ADX-v5.0.0-debug.apk
    ```
 2. Launch **ADX** from your TV Apps row, press **OK** on the Shield button, and approve the VPN prompt.
 3. Open **Always-On VPN** inside ADX (or if your TV hides the VPN menu, run once via ADB):
    ```powershell
    adb shell cmd connectivity set-always-on-vpn com.adx.dns
    ```
-4. Open **Filters → Update Lists** once online to keep **OISD Small**, **AdAway Default**, and **HaGeZi Multi Normal** fresh.
+4. Open **Filters → Update Lists** once online to keep all 5 default lists (**OISD Small**, **AdAway Official Hosts**, **StevenBlack Unified Hosts**, **Pete Lowe Ad Servers**, and **HaGeZi Multi Normal**) fresh.
 
 ---
 
@@ -174,7 +181,7 @@ Those native apps stitch ads into the **same encrypted HTTPS/DRM video streams (
 <details>
 <summary><b>6. Why does Google Play Protect show a warning when installing the APK?</b></summary>
 
-Google Play Protect commonly flags newly sideloaded APKs outside Google Play that use `VpnService` + boot auto-start until the app gains reputation or is reviewed. ADX uses HTTPS only, disables backups, and removes high-risk permissions (`QUERY_ALL_PACKAGES` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Release `v4.0.0` is signed with a private 2048-bit RSA release key (`v2`/`v3` signing); `v4.3.0` is published as a debug-signed build until rebuilt with your private `keystore.properties`. You can verify the APK's SHA-256 checksum above or build it yourself from source.
+Google Play Protect commonly flags newly sideloaded APKs outside Google Play that use `VpnService` + boot auto-start until the app gains reputation or is reviewed. ADX uses HTTPS only, disables backups, and removes high-risk permissions (`QUERY_ALL_PACKAGES` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`). Release `v4.0.0` is signed with a private 2048-bit RSA release key (`v2`/`v3` signing); `v5.0.0` is published as a debug-signed build until rebuilt with your private `keystore.properties`. You can verify the APK's SHA-256 checksum above or build it yourself from source.
 </details>
 
 <details>

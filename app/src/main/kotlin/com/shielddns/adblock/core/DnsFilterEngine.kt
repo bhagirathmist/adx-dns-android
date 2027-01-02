@@ -105,7 +105,17 @@ class DnsFilterEngine {
             )
         }
 
-        // 2.5. Explicit OTT ad & telemetry subdomains run BEFORE the root-domain guard
+        // 2.5. DoH / Private Relay canary blocking prevents browsers/apps from
+        // silently bypassing ADX's local DNS filter (returns NXDOMAIN+SOA).
+        if (domain in DOH_BYPASS_CANARIES) {
+            return FilterMatchResult(
+                blocked = true,
+                source = FilterRuleSource.BLOCKLIST,
+                matchedRule = domain,
+            )
+        }
+
+        // 2.6. Explicit OTT ad & telemetry subdomains run BEFORE the playback guard
         // so known ad hosts (e.g. hesads.akamaized.net, jioads.akamaized.net,
         // videoads.hotstar.com) are blocked without unguarding video/DRM playback.
         matchDomainOrParent(domain, snap.ottAdBlocklist)?.let { rule ->
@@ -166,46 +176,72 @@ class DnsFilterEngine {
 
     companion object {
         /**
-         * Core streaming/DRM/auth/CDN domains kept safe so aggressive community lists
-         * never break video start, Widevine licensing, login, or subtitles.
+         * Canary domains that tell browsers/clients to disable internal DoH or Private
+         * Relay so they honor ADX's local DNS filter (like Pi-hole / AdGuard Home).
+         */
+        val DOH_BYPASS_CANARIES = setOf(
+            "use-application-dns.net", // Firefox DoH canary
+            "mask.icloud.com",
+            "mask-h2.icloud.com",
+            "canary.mask.apple-dns.net",
+        )
+
+        /**
+         * Narrowly scoped core streaming/DRM/API/login domains (NOT blanket root
+         * domains!) so ad subdomains under OTT platforms can still be blocked by
+         * AdAway, StevenBlack, Pete Lowe, OISD, and HaGeZi — matching/beating AdAway.
          */
         val DEFAULT_OTT_CORE_GUARD = setOf(
-            // Netflix
-            "netflix.com",
+            // Netflix playback/API
+            "www.netflix.com",
+            "api-global.netflix.com",
+            "ios.prod.ftl.netflix.com",
+            "android.prod.ftl.netflix.com",
             "nflxvideo.net",
             "nflximg.net",
             "nflxext.com",
             "nflxso.net",
             "fast.com",
-            // Prime Video / AWS Playback
-            "primevideo.com",
+            // Prime Video / AWS playback
+            "www.primevideo.com",
             "aiv-cdn.net",
             "aiv-delivery.net",
             "pv-cdn.net",
             "amazonvideo.com",
-            // YouTube / Google Video Playback
-            "youtube.com",
+            "atv-ps.amazon.com",
+            "atv-ext.amazon.com",
+            // YouTube playback
+            "www.youtube.com",
+            "m.youtube.com",
+            "tv.youtube.com",
             "youtu.be",
             "googlevideo.com",
             "ytimg.com",
             "ggpht.com",
             "youtubei.googleapis.com",
-            // JioHotstar / Disney+ Hotstar / JioCinema
-            // Note: do NOT blanket-guard akamaized.net, as ad CDNs like jioads.akamaized.net
-            // and hesads.akamaized.net share that parent domain.
-            "hotstar.com",
-            "jiohotstar.com",
+            "s.youtube.com",
+            // JioHotstar / Disney+ Hotstar / JioCinema core playback & APIs
+            "www.hotstar.com",
+            "api.hotstar.com",
+            "apix.hotstar.com",
+            "bifrost-api.hotstar.com",
+            "service.hotstar.com",
+            "services.hotstar.com",
+            "live-cdn.hotstar.com",
+            "www.jiohotstar.com",
             "hs.akamaized.net",
             "hses.akamaized.net",
             "hses1.akamaized.net",
             "hses2.akamaized.net",
             "hses3.akamaized.net",
             "hses4.akamaized.net",
-            "jiocinema.com",
-            // SonyLIV
-            "sonyliv.com",
-            // Zee5 & Android System Connectivity / Widevine / Play
-            "zee5.com",
+            "www.jiocinema.com",
+            // Other core streaming APIs
+            "www.sonyliv.com",
+            "apiv2.sonyliv.com",
+            "www.zee5.com",
+            "gwapi.zee5.com",
+            // Android System Connectivity / Widevine / Play
             "connectivitycheck.gstatic.com",
             "clients3.google.com",
             "play.googleapis.com",

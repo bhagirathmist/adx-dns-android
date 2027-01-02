@@ -1,13 +1,12 @@
-# ADX — Streaming-Safe built-in starter blocklist (offline-ready)
-# Blocks pure third-party ad networks, popups, clickunders, redirectors & Smart TV ads.
-# Intentionally EXCLUDES OTT player-init SDKs (IMA/FreeWheel/analytics/entitlements)
-# so ExoPlayer and streaming apps start instantly without spinning or stalling.
-# Switch to "Strict" profile to include those extra domains too.
+# ADX — Enhanced Offline Starter Blocklist (v5.0)
+# Covers major mobile/web/Smart TV ad networks, telemetry & trackers out of the box
+# even before community lists (AdAway, StevenBlack, Pete Lowe, OISD, HaGeZi) finish syncing.
 
-# Google / DoubleClick Display & Ad Exchanges
+# Google / DoubleClick / IMA Display & Video Ads
 doubleclick.net
 googlesyndication.com
 googleadservices.com
+googletagservices.com
 adservice.google.com
 adservice.google.co.in
 pagead2.googlesyndication.com
@@ -25,19 +24,36 @@ fls.doubleclick.net
 googleads.g.doubleclick.net
 googleads4.g.doubleclick.net
 ad.doubleclick.net
+google-analytics.com
+ssl.google-analytics.com
+app-measurement.com
+fundingchoicesmessages.google.com
 
-# Amazon Advertising Networks (safe — does NOT block Prime Video playback CDNs)
+# Amazon Advertising Networks (does NOT block Prime Video playback CDNs)
 amazon-adsystem.com
 aax.amazon-adsystem.com
 c.amazon-adsystem.com
 s.amazon-adsystem.com
+mads.amazon-adsystem.com
 adtago.s3.amazonaws.com
 advice-ads.s3.amazonaws.com
+analyticsengine.s3.amazonaws.com
+device-metrics-us.amazon.com
+device-metrics-us-2.amazon.com
 
-# Meta / Facebook Ads & Pixels
+# Meta / Facebook / TikTok / Yahoo Ads & Trackers
 an.facebook.com
 pixel.facebook.com
+analytics.facebook.com
+graph-fallback.instagram.com
 ads.instagram.com
+ads.tiktok.com
+analytics.tiktok.com
+log-va.tiktokv.com
+ads.yahoo.com
+analytics.yahoo.com
+adtech.yahooinc.com
+gemini.yahoo.com
 
 # Major Programmatic Ad Networks & Mobile Ad Exchanges
 adnxs.com
@@ -84,10 +100,6 @@ unityads.unity3d.com
 vungle.com
 yieldmo.com
 zedo.com
-ads.tiktok.com
-ads.yahoo.com
-adtech.yahooinc.com
-gemini.yahoo.com
 ad-delivery.net
 pixel.advertising.com
 sync.mathtag.com
@@ -112,23 +124,80 @@ webview.unityads.unity3d.com
 t.pokkt.com
 api.vungle.com
 ads.api.vungle.com
+adform.net
+track.adform.net
 
-# Smart TV / Android TV Home Ads & ACR Telemetry (does not affect video playback)
+# Cross-App Attribution, Telemetry & Audience Measurement
+scorecardresearch.com
+sb.scorecardresearch.com
+b.scorecardresearch.com
+quantserve.com
+demdex.net
+flurry.com
+imrworldwide.com
+secure-us.imrworldwide.com
+secure-gl.imrworldwide.com
+appsflyer.com
+events.appsflyer.com
+t.appsflyer.com
+adjust.com
+app.adjust.com
+branch.io
+api2.branch.io
+hotjar.com
+mixpanel.com
+amplitude.com
+segment.io
+segment.com
+braze.com
+fullstory.com
+heapanalytics.com
+newrelic.com
+nr-data.net
+omtrdc.net
+2o7.net
+optimizely.com
+piwik.org
+statcounter.com
+tealiumiq.com
+tiqcdn.com
+urbanairship.com
+imp.onesignal.com
+g.jwpltx.com
+
+# Smart TV / Android TV / Google TV / Fire TV / OEM Ads & ACR Telemetry
 ads.roku.com
 logs.roku.com
 cooper.logs.roku.com
 liberty.logs.roku.com
+cloudservices.roku.com
 samsungads.com
+samsungcloudsolution.net
 acr0.samsungcloudsolution.com
 log-ingestion.samsungcloudsolution.com
+gpm.samsungqbe.com
 ad.lgappstv.com
 ibs.lgappstv.com
 us.ad.lgsmartad.com
 eu.ad.lgsmartad.com
+ngfts.lge.com
 ad.xiaomi.com
 sdkconfig.ad.xiaomi.com
 data.mistat.xiaomi.com
 tracking.miui.com
+metrics.data.hicloud.com
+logservice.hicloud.com
+analytics.oneplus.net
+open.oneplus.net
+metrics.icloud.com
+ssm.tcl.com
+tcl-log.com
+global.telemetry.insights.video.a2z.com
+unagi.amazon.com
+mas-ext.amazon.com
+fls-na.amazon.com
+fls-eu.amazon.com
+fls-fe.amazon.com
 
 # Streaming Website Popups, Redirects & Clickunders
 onclickads.net
@@ -229,7 +298,6 @@ logs.supersonic.com
 outcomes.supersonicads.com
 events.mz.unity3d.com
 ads.stickyadstv.com
-track.adform.net
 scribol.com
 iadsdk.apple.com
 qwapi.com

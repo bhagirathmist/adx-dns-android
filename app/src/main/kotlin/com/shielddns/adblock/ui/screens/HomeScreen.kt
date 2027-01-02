@@ -591,12 +591,14 @@ fun HomeScreen(
                 }
             }
 
-            // Show live Zero-VPN Private DNS status when active
+            // Show live Zero-VPN Private DNS status (or Amber conflict warning if Local VPN is ALSO active!)
             if (privateDnsState.isCustomHostnameActive) {
+                val hasConflict = vpnStatus == VpnStatus.ACTIVE || vpnStatus == VpnStatus.STARTING
                 item {
                     ShieldCard(
                         cornerRadius = Radii.xl,
-                        borderColor = MintAccent.copy(alpha = 0.28f),
+                        containerColor = if (hasConflict) AmberTint else SurfaceCard,
+                        borderColor = if (hasConflict) AmberBorder else MintAccent.copy(alpha = 0.28f),
                         onClick = onOpenPrivateDns,
                     ) {
                         Row(
@@ -610,17 +612,26 @@ fun HomeScreen(
                                 Text(
                                     text = stringResource(R.string.zero_vpn_active_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MintAccent,
+                                    color = if (hasConflict) AmberAccent else MintAccent,
                                 )
                                 Text(
-                                    text = stringResource(R.string.zero_vpn_active_sub, privateDnsState.specifier),
+                                    text = if (hasConflict) {
+                                        stringResource(R.string.settings_notes_vpn_vs_private)
+                                    } else {
+                                        stringResource(R.string.zero_vpn_active_sub, privateDnsState.specifier)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
-                                    maxLines = 1,
+                                    maxLines = if (hasConflict) 3 else 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MintAccent, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = if (hasConflict) AmberAccent else MintAccent,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }

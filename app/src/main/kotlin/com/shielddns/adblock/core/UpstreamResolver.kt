@@ -80,7 +80,11 @@ class UpstreamResolver(
             .map { it.trim() }
             .filter {
                 it.isNotEmpty() &&
+                    !it.startsWith("192.0.2.") &&
+                    !it.startsWith("198.51.100.") &&
+                    !it.startsWith("203.0.113.") &&
                     !it.startsWith("10.111.222.") &&
+                    !it.startsWith("2001:db8:") &&
                     !it.startsWith("fd12:3456:789a:") &&
                     it != "127.0.0.1" &&
                     it != "::1"

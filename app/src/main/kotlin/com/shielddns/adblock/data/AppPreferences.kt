@@ -75,6 +75,28 @@ class AppPreferences(private val context: Context) {
                 saveFilterLists(updated)
             }
         }
+        if (currentVersion < 5) {
+            // Enable AdAway-parity+ blocklists (StevenBlack, Pete Lowe, HaGeZi Multi, OISD Small, AdAway)
+            // and move off REFUSED onto RFC 2308 NOERROR+SOA negative-cache fast-fail.
+            val editor = prefs.edit().putInt(KEY_PREFS_VERSION, 5)
+            if (prefs.getString(KEY_RESPONSE_MODE, null) == "refused") {
+                editor.putString(KEY_RESPONSE_MODE, BlockResponseMode.SMART_FAST_FAIL.id)
+            }
+            editor.apply()
+
+            val existing = loadFilterListsInternal()
+            if (existing.isNotEmpty()) {
+                val existingIds = existing.map { it.id }.toSet()
+                val extras = BlocklistManager.defaultFilterLists().filter { it.id !in existingIds }
+                val autoEnableIds = setOf("oisd_small", "adaway_default", "stevenblack", "pgl_yoyo", "hagezi_multi")
+                val updated = existing.map { cfg ->
+                    if (cfg.id in autoEnableIds) cfg.copy(enabled = true) else cfg
+                } + extras
+                saveFilterLists(updated)
+            }
+            // Reset auto-update timer so newly enabled lists sync immediately
+            setLastAutoUpdateMs(0L)
+        }
         syncBootMirror()
     }
 

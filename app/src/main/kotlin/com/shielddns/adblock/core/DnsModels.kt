@@ -35,7 +35,7 @@ enum class BlockResponseMode(
         id = "smart_fast_fail",
         label = "Smart Fast-Fail (Recommended)",
         shortLabel = "Smart",
-        description = "Rejects instantly with REFUSED (no 0.0.0.0 hang!) and adapts if an app loops.",
+        description = "Instant RFC 2308 NOERROR+SOA (stops DNS fallback leaks!) and adapts to NXDOMAIN/0.0.0.0 on retry loops.",
     ),
     REFUSED(
         id = "refused",
